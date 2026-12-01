@@ -6,7 +6,7 @@ window.ArenaAccount=(()=>{
  // it retries on each fallback host from the config (a proxy of the same server on another domain) and keeps the one that works.
  const bases=[cfg.url,...(cfg.fallbackUrls||[])].filter(Boolean).map(u=>String(u).replace(/\/+$/,''));
  let live=0;
- const BLOCKED="Can't reach the account server from this network (it may be blocked, e.g. on school Wi-Fi). You can still play as a guest; progress saves on this device.";
+ const BLOCKED="Can't reach the account server from this network (it may be blocked, e.g. on school Wi-Fi). You can still play as a guest; progress saves on this device. Help: barebonesshooters.github.io/ArenaStrike/connect.html";
  async function reach(input,init){
   const href=typeof input==='string'?input:input instanceof URL?input.href:input.url,main=bases[0];
   if(!main||!href.startsWith(main))return fetch(input,init);

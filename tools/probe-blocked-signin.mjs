@@ -3,12 +3,11 @@
 //  blocked:  supabase.co refused, no fallback set      -> sign-in must fail with the plain "network blocks" message
 //  fallback: supabase.co refused, fallback host set     -> sign-in must reach the fallback host (a canned reply here)
 // Nothing here touches the real account server.
-import { chromium } from "playwright-core";
-import { serve } from "./lib/browser.mjs";
+import { serve, launch } from "./lib/browser.mjs";
 
 const FALLBACK = "https://accounts.example.test";
 const { srv, url } = await serve();
-const browser = await chromium.launch({ headless: true });
+const browser = await launch({ headless: true });
 let fail = 0;
 for (const mode of ["blocked", "fallback"]) {
   const page = await browser.newPage();

@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p _site
           # sw.js is the service worker; vendor/ holds three.js, which the import map in index.html loads
-          cp index.html site.webmanifest arena-logo.svg preview-image.png sw.js _site/
+          cp index.html connect.html site.webmanifest arena-logo.svg preview-image.png sw.js _site/
           cp -r css js icons vendor _site/
           test -f _site/vendor/three-0.187.0/three.module.js
           # Cache-bust: stamp every local css/js URL with this commit's short SHA

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can't connect? · Arena Strike</title>
+<meta name="description" content="What to do when Arena Strike sign-in is blocked by a Wi-Fi filter.">
+<link rel="icon" href="arena-logo.svg">
+<style>
+:root{--bg:#f4f6f9;--fg:#18202b;--mute:#566273;--card:#fff;--line:#dde3ea;--acc:#2f6fd6}
+@media (prefers-color-scheme:dark){:root{--bg:#10151c;--fg:#e8edf3;--mute:#9aa7b6;--card:#18202b;--line:#283240;--acc:#6ea4ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:680px;margin:0 auto;padding:32px 16px 48px}
+h1{font-size:1.7rem;line-height:1.2;margin:0 0 8px}
+h2{font-size:1.1rem;margin:28px 0 8px}
+p,li{color:var(--fg)}
+.lead{color:var(--mute);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+code{font:.92em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+ul{padding-left:1.2em}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<h1>Can't connect to your account?</h1>
+<p class="lead">Some Wi-Fi filters block the server Arena Strike uses for accounts, even when the game itself loads.</p>
+
+<div class="card"><strong>You can still play right now.</strong> Choose <em>Continue as guest</em>. Your progress saves on this device, and you can sign in later on another network.</div>
+
+<h2>Ask whoever runs your internet to allow these addresses</h2>
+<p>If the filter is on your home internet, a parent or the account holder can allow these in the router, the internet provider's family-filter settings, or the filter app:</p>
+<ul>
+<li><code>barebonesshooters.github.io</code> (the game)</li>
+<li><code>bjwjkhkfbismtipworth.supabase.co</code> (accounts and saves)</li>
+<li><code>cdnjs.cloudflare.com</code> (sound and online-party libraries)</li>
+<li><code>0.peerjs.com</code> (online parties)</li>
+</ul>
+
+<h2>On a school device or school hotspot</h2>
+<p>The school sets those rules. Ask your school's IT team whether they can allow the addresses above, or play as a guest.</p>
+
+<p><a href="./">Back to the game</a></p>
+</main>
+</body>
+</html>

@@ -7,7 +7,7 @@
 // more than the threshold (default 1.5% of pixels) or the page logged an error.
 import fs from "node:fs";
 import path from "node:path";
-import { openGame, freezeLoop, ROOT } from "./lib/browser.mjs";
+import { openGame, freezeLoop, ROOT, launch } from "./lib/browser.mjs";
 import { VIEWS, MAPS, TIER_NAMES, renderView } from "./lib/scene.mjs";
 
 const argv = process.argv.slice(2);
@@ -50,8 +50,7 @@ for (const tier of tiers) {
 const rows = [];
 const haveBase = fs.existsSync(BASE);
 if (haveBase) {
-  const { chromium } = await import("playwright-core");
-  const b = await chromium.launch({ headless: true });
+  const b = await launch({ headless: true });
   const p = await b.newPage();
   for (const name of names) {
     const bf = path.join(BASE, name);

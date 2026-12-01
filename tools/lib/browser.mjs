@@ -24,13 +24,21 @@ export function serve() {
   });
 }
 
+// Playwright's own headless browser when it is installed; otherwise the Google Chrome already on this computer (no download)
+export async function launch(opts = {}) {
+  try { return await chromium.launch(opts); }
+  catch (e) { if (!/Executable doesn't exist/.test(e.message)) throw e; const b = await chromium.launch({ ...opts, channel: "chrome" }); b.__systemChrome = true; return b; }
+}
+
 // settings written into the save before the game loads: no tutorial prompt, fixed tier, Auto off
 // mobile: true opens a touch phone (coarse pointer, touch events, ?touch=1), so the touch controls and phone layout are built
 export async function openGame({ tier = 1, width = 1280, height = 720, seed = 1234, extra = {}, mobile = false } = {}) {
   const { srv, url } = await serve();
-  const browser = await chromium.launch({ headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"] });
+  const browser = await launch({ headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"] });
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, ...(mobile ? { isMobile: true, hasTouch: true } : {}) });
   const errors = [];
+  // regular Chrome refuses mouse lock without a real click, and the game pauses when a lock fails; pretend it worked
+  if (browser.__systemChrome) await page.addInitScript(() => { Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
   page.on("pageerror", e => errors.push("pageerror: " + (e.stack || e.message || e)));
   page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
   await page.addInitScript(({ tier, seed, extra }) => {
