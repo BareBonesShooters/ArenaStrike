@@ -50,8 +50,16 @@ window.ArenaAccount=(()=>{
    else{apply(ArenaStorage.read('arena_guest_v1')||freshS());dirty=true}
    lastSaved=JSON.stringify(account.save?.data||{});ready=true;if(!conflict){message=dirty?'Waiting to sync…':'Saved to your account';if(dirty)await flush()}
    remember();signal();if(!conflict&&!dirty)claimRewards().catch(()=>{});try{lobbyUI()}catch{}
-  }catch(error){if(e!==epoch)return;message='Account could not load. Retry in Settings; guest progress is safe.';user=null;role='player';ArenaStorage.owner='guest';signal()}
+  }catch(error){if(e!==epoch)return;offline(user)}
  }
+ // The account server can't be reached (blocked Wi-Fi, outage). A signed-in player keeps playing on this device's copy of
+ // their own save; every change keeps saving here and syncs (with the usual newer-save check) once the server answers again.
+ function offline(next){clearTimeout(timer);role='player';conflict=null;match=null;const backup=next&&ArenaStorage.read(backupKey(next.id));
+  if(backup?.data){user=next;ArenaStorage.owner=next.id;revision=Number(backup.revision||0);apply(backup.data);dirty=!!backup.dirty;lastSaved=dirty?'':JSON.stringify(progress());message='Account server unreachable · progress saves on this device and syncs when it is back'}
+  else{user=null;profile=null;ArenaStorage.owner='guest';dirty=false;apply(ArenaStorage.read('arena_guest_v1')||freshS());message='Account server unreachable · playing as guest, saved on this device'}
+  ready=true;remember();signal()}
+ // the login the browser remembers, read straight from storage, for when the server can't confirm it
+ function storedUser(){try{return JSON.parse(localStorage.getItem('sb-'+new URL(cfg.url).hostname.split('.')[0]+'-auth-token')||'null')?.user||null}catch{return null}}
  async function refresh(){if(guestSelected)return;if(!user){const {data,error}=await client.auth.getSession();if(error)throw error;return hydrate(data.session)}
   const e=epoch,account=await rpc('arena_account');if(e!==epoch)return;role=account.role;profile=account.profile;
   if(!busy&&!conflict&&Number(account.save?.revision||0)>revision){if(dirty){conflict=account.save;message='A newer save is available. Choose a save in Account.'}else{revision=Number(account.save.revision);apply(account.save.data);lastSaved=JSON.stringify(progress());remember();message='Up to date'}}if(!dirty&&!conflict&&!busy)claimRewards().catch(()=>{});signal();try{lobbyUI()}catch{}
@@ -65,7 +73,7 @@ window.ArenaAccount=(()=>{
  async function useSession(session){if(!session?.user)return;guestSelected=false;await hydrate(session);if(!ready&&user?.id===session.user.id)await new Promise(resolve=>{const done=()=>{if(!ready&&user)return;clearTimeout(timeout);document.removeEventListener('arena-account',done);resolve()},timeout=setTimeout(()=>{document.removeEventListener('arena-account',done);resolve()},10000);document.addEventListener('arena-account',done);done()});if(!ready||!user)throw Error('Your account could not load. Try again or continue as a guest.')}
  async function startMatch(mode,dev){match=null;const run=++matchRun;if(!user||!ready||dev||!['duel','gg','waves','parkour','range'].includes(mode))return;const e=epoch;try{const id=await rpc('arena_start_match',{p_mode:mode});if(e===epoch&&run===matchRun)match={id,mode}}catch{}}
  async function finishMatch(info){const m=match;match=null;++matchRun;if(!m||m.mode!==info.mode||info.dev)return;try{await rpc('arena_finish_match',{p_id:m.id,p_kills:Math.max(0,info.kills|0),p_wave:info.mode==='waves'?Math.max(0,info.wave|0):0,p_win:!!info.win})}catch{toast('This run could not be added to the online ranking.')}}
- if(client){client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){recovery=true;setTimeout(()=>openPage('account'),100)}setTimeout(()=>hydrate(session),0)});client.auth.getSession().then(({data,error})=>{if(error){message='Sign-in unavailable; guest saves still work.';signal()}else hydrate(data.session)});setInterval(()=>{if(user&&ready&&document.visibilityState==='visible')refresh().catch(()=>{})},60000)}else ready=true;
+ if(client){client.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){recovery=true;setTimeout(()=>openPage('account'),100)}if(!session&&event==='INITIAL_SESSION'&&storedUser())return;setTimeout(()=>hydrate(session),0)});client.auth.getSession().then(({data,error})=>{if(error){if(!user)offline(storedUser())}else if(!ready||data.session)hydrate(data.session)},()=>{if(!user)offline(storedUser())});setInterval(()=>{if(user&&ready&&document.visibilityState==='visible')refresh().catch(()=>{})},60000)}else ready=true;
  addEventListener('online',()=>{if(user&&ready)flush();else if(client)refresh().catch(()=>{})});addEventListener('pagehide',remember);document.addEventListener('visibilitychange',()=>{if(document.hidden){remember();flush()}else if(user&&ready)refresh().catch(()=>{})});
  return{configured,client,rpc,rows,progress,flush,schedule,refresh,unlock,signOut,enterGuest,useSession,chooseSave,claimRewards,startMatch,finishMatch,isDev,get user(){return user},get profile(){return profile},get role(){return role},get ready(){return ready},get message(){return message},get conflict(){return conflict},get recovery(){return recovery},get paymentsEnabled(){return !!cfg.paymentsEnabled},get siteUrl(){return cfg.siteUrl||location.href.split('#')[0]}};
 })();
