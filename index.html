@@ -14,24 +14,26 @@
 <title>Arena Strike 3D · Beta 2.0</title>
 <!-- Social link previews -->
 <meta name="description" content="Fight monsters, test your aim, and create battles in Arena Strike. Play Monster Rush, Battle Simulator, and Sandbox in your browser!">
-<link rel="canonical" href="https://barebonesshooters.github.io/ArenaStrike/">
+<link rel="canonical" href="{{SITE_URL}}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Arena Strike">
-<meta property="og:url" content="https://barebonesshooters.github.io/ArenaStrike/">
+<meta property="og:url" content="{{SITE_URL}}">
 <meta property="og:title" content="Arena Strike">
 <meta property="og:description" content="Fight monsters, test your aim, and create battles in Arena Strike. Play Monster Rush, Battle Simulator, and Sandbox in your browser!">
-<meta property="og:image" content="https://barebonesshooters.github.io/ArenaStrike/preview-image.png?v=5">
-<meta property="og:image:secure_url" content="https://barebonesshooters.github.io/ArenaStrike/preview-image.png?v=5">
+<meta property="og:image" content="{{SITE_URL}}preview-image.png?v=5">
+<meta property="og:image:secure_url" content="{{SITE_URL}}preview-image.png?v=5">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Arena Strike: the logo over a low-poly arena battle.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:url" content="https://barebonesshooters.github.io/ArenaStrike/">
+<meta name="twitter:url" content="{{SITE_URL}}">
 <meta name="twitter:title" content="Arena Strike">
 <meta name="twitter:description" content="Fight monsters, test your aim, and create battles in Arena Strike. Play Monster Rush, Battle Simulator, and Sandbox in your browser!">
-<meta name="twitter:image" content="https://barebonesshooters.github.io/ArenaStrike/preview-image.png?v=5">
+<meta name="twitter:image" content="{{SITE_URL}}preview-image.png?v=5">
 <meta name="twitter:image:alt" content="Arena Strike: the logo over a low-poly arena battle.">
+<!-- Structured data for search engines: a plain description of the game. Nothing here is fetched; {{SITE_URL}} is filled in by tools/build-site.mjs. -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Arena Strike 3D","description":"Fight monsters, test your aim, and create battles in Arena Strike. Play Monster Rush, Battle Simulator, and Sandbox in your browser!","url":"{{SITE_URL}}","genre":"Shooter","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"BareBonesShooters","url":"https://github.com/BareBonesShooters"}}</script>
 <!-- End social link previews -->
 <link rel="stylesheet" href="css/fonts.css">
 <script type="importmap">{"imports":{"three":"./vendor/three-0.187.0/three.module.js","three/addons/":"./vendor/three-0.187.0/addons/"}}</script>
@@ -92,6 +94,7 @@
 <link rel="preload" as="script" href="js/09-party-online.js">
 <link rel="preload" as="script" href="js/10-ui-pages.js">
 <link rel="preload" as="script" href="js/10a-accounts.js">
+<link rel="preload" as="script" href="js/10c-connection-check.js">
 <link rel="preload" as="script" href="js/11-main-loop.js">
 <script defer src="js/vendor/howler-2.2.4.min.js"></script>
 <!-- PeerJS loads on demand (js/09-party-online.js needPeer) so it never blocks the first paint -->
@@ -221,6 +224,7 @@
 <script type="text/x-deferred" data-src="js/09-party-online.js"></script>
 <script type="text/x-deferred" data-src="js/10-ui-pages.js"></script>
 <script type="text/x-deferred" data-src="js/10a-accounts.js"></script>
+<script type="text/x-deferred" data-src="js/10c-connection-check.js"></script>
 <script type="text/x-deferred" data-src="js/11-main-loop.js"></script>
 <script type="module" src="js/00b-boot.js"></script>
 <!-- boot watchdog: if a game file fails to load (an incomplete upload, a flaky connection), the module never runs and the title would sit there

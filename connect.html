@@ -32,13 +32,25 @@ a{color:var(--acc)}
 <h2>Ask whoever runs your internet to allow these addresses</h2>
 <p>If the filter is on your home internet, a parent or the account holder can allow these in the router, the internet provider's family-filter settings, or the filter app:</p>
 <ul>
-<li><code>barebonesshooters.github.io</code> (the game)</li>
-<li><code>bjwjkhkfbismtipworth.supabase.co</code> (accounts and saves)</li>
-<li><code>0.peerjs.com</code> (online parties)</li>
+<li><code>barebonesshooters.github.io</code> (the game itself; this is the only one you need to play)</li>
+<li><code>bjwjkhkfbismtipworth.supabase.co</code> (accounts and cloud saves; guests can play without it)</li>
+<li><code>0.peerjs.com</code> (online parties: it helps friends find each other)</li>
 </ul>
+
+<h2>Only for parties and creators</h2>
+<ul>
+<li>Online parties also need the connection between players to open. That uses <code>stun.l.google.com</code> (port 19302) and <code>eu-0.turn.peerjs.com</code> / <code>us-0.turn.peerjs.com</code> (port 3478). Without them parties may not connect; solo play and play against bots still work.</li>
+<li><code>github.com</code> and <code>api.github.com</code> (the Battle Sim Maker reads and publishes community levels with them; the game does not need them to play).</li>
+<li><code>supabase.com</code> (only a link in the developer panel; the game never loads anything from it).</li>
+</ul>
+
+<h2>Check it from the game</h2>
+<p>In the game, open <em>Help</em> and press <em>Check my connection</em>. It tests the addresses above and shows which ones this network lets through, with a short report you can copy and send to your IT team.</p>
 
 <h2>On a school device or school hotspot</h2>
 <p>The school sets those rules. Ask your school's IT team whether they can allow the addresses above, or play as a guest.</p>
+
+<p>Still stuck? Tell us what you see at <a href="{{ISSUES_URL}}">{{ISSUES_URL}}</a>. Reports there are public, so leave out names, emails and passwords.</p>
 
 <p><a href="./">Back to the game</a></p>
 </main>

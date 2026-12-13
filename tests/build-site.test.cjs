@@ -81,11 +81,17 @@ test("the output is what the old workflow produced: the same cp, then the same s
     const expr = `s#(href|src)="((css|js)/[^"?]+\\.(css|js))"#\\1="\\2?v=${STAMP}"#g`;
     const sed = spawnSync("sed", ["-E", expr, path.join(old, "index.html")], { encoding: "utf8", maxBuffer: 64 << 20 });
     assert.equal(sed.status, 0, sed.stderr);
+    // Task 7: the build also fills in {{SITE_URL}} and {{ISSUES_URL}} (page metadata and links). The expectation is the old sed result with those two substitutions applied to it,
+    // so everything else about index.html and connect.html is still held to the old cp and sed byte for byte.
+    const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, "site.config.json"), "utf8"));
+    const fill = s => s.replaceAll("{{SITE_URL}}", cfg.url).replaceAll("{{ISSUES_URL}}", cfg.issuesUrl);
+    assert.ok(sed.stdout.includes("{{SITE_URL}}"), "the source index.html uses the placeholder");
     const dot = f => f.split("/").some(p => p.startsWith(".")); // a stray .DS_Store on a laptop is not shipped
     const oldFiles = walk(old).filter(f => !dot(f)), newFiles = walk(real.out).filter(f => f !== "precache.json");
-    assert.deepEqual(newFiles, oldFiles, "the same set of files");
+    assert.deepEqual(newFiles, oldFiles, "the same set of files (publicPages is false, so about, privacy and contact are not shipped)");
     for (const f of oldFiles) {
-      if (f === "index.html") { assert.equal(fs.readFileSync(path.join(real.out, f), "utf8"), sed.stdout, "index.html equals the old sed output"); continue; }
+      if (f === "index.html") { assert.equal(fs.readFileSync(path.join(real.out, f), "utf8"), fill(sed.stdout), "index.html equals the old sed output, then the placeholder substitutions"); continue; }
+      if (f === "connect.html") { assert.equal(fs.readFileSync(path.join(real.out, f), "utf8"), fill(fs.readFileSync(path.join(old, f), "utf8")), "connect.html equals the old copy, then the placeholder substitutions"); continue; }
       if (f === "sw.js") continue; // stamped on purpose, checked in its own test
       assert.ok(fs.readFileSync(path.join(old, f)).equals(fs.readFileSync(path.join(real.out, f))), f + " is a byte for byte copy");
     }
@@ -364,5 +370,5 @@ test("the deploy workflow builds with tools/build-site.mjs and no longer copies 
   assert.ok(fs.existsSync(path.join(ROOT, "site.config.json")));
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, "site.config.json"), "utf8"));
   assert.equal(cfg.base, "/ArenaStrike/");
-  assert.deepEqual(Object.keys(cfg).sort(), ["base", "include"], "the config stays small");
+  assert.deepEqual(Object.keys(cfg).sort(), ["base", "include", "issuesUrl", "publicPages", "url"], "the config stays small");
 });

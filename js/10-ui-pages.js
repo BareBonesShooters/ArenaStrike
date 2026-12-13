@@ -771,6 +771,7 @@ return`<div class="sec"><h3>Watch how it works</h3>${Cine.clips([["move","Move a
 <div class="sec"><h3>Controls</h3><div class="keys">${K2.map(k=>`<div><span>${k[0]}</span><kbd>${k[1]}</kbd></div>`).join("")}</div></div>
 <div class="sec"><h3>Aiming</h3><p class="sm" style="line-height:1.55">Click the game to lock your mouse. The crosshair always stays in the centre and the view moves under it. If your browser blocks mouse lock, the mouse still turns the view, Q and E turn too, and the cursor appears when you reach a window edge so you know to bring it back. Right-click aims down sights. In Settings you can choose toggle (click on / off) or hold (keep right-click held to stay aimed). The crosshair turns red when it is over an enemy.</p></div>
 <div class="sec"><h3>Movement</h3><p class="sm" style="line-height:1.55">Run into a ledge while jumping and you climb up smoothly. Hold Space for a higher jump, tap it for a short hop, and press Space again in the air for a double jump. Stairs and low steps need no jump.</p></div>
+${window.ConnCheck?ConnCheck.section():""}
 ${settingsHTML(1)}
 <div class="row"><div class="l"><b>New here?</b><small>A short guided match against an easy bot.</small></div><button class="b p" data-a="tut">Start tutorial</button></div>`}
 
@@ -980,6 +981,8 @@ autoc(){S.autoCase=!S.autoCase;sv();renderPage(true)},
 page(e){if(e.dataset.v!=="shop")WON=null;openPage(e.dataset.v)},
 tclay(){try{TouchLayout.edit()}catch(_){}},
 keyreset(){Keys.reset();toast("Keys reset to defaults");keyLabels()},
+cccheck(){if(window.ConnCheck)ConnCheck.start()},
+cccopy(){if(window.ConnCheck)ConnCheck.copy()},
 // rebinding: the button waits for the next key (Escape cancels); mouse buttons and the system keys stay as they are
 rebind(e){const id=e.dataset.v,b=e;b.textContent="Press a key…";b.classList.add("on");const f=ev=>{ev.preventDefault();ev.stopImmediatePropagation();removeEventListener("keydown",f,true);
 if(ev.code!=="Escape"&&ev.code!=="MetaLeft"&&ev.code!=="MetaRight"){Keys.set(id,ev.code);snd("ui",.5)}keyLabels()};addEventListener("keydown",f,true)},

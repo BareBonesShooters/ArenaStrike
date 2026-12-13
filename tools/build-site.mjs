@@ -9,6 +9,11 @@
 //      and icons/ plus connect.html and site.webmanifest, as URLs relative to the site. Never index.html (stamped and network-first) or precache.json itself
 // It refuses to build (throws, the workflow step fails) when index.html has nothing to stamp, a page URL or import map entry names a file that is not
 // shipped, or a <link rel="preload" as="script"> href differs from the stamped data-src URL it is meant to serve (a preload that does not match is a wasted download).
+//   3b. fills in the placeholders {{SITE_URL}} and {{ISSUES_URL}} (values from site.config.json "url" and "issuesUrl") in every .html file it ships, in the same step as the
+//      stamping and before minify. A placeholder with no value, an unknown placeholder, or any {{ left over fails the build. In the source tree the placeholders just stay as text
+//      (in meta tags and JSON-LD, which is harmless), so a checkout still opens and plays.
+//   3c. about.html, privacy.html and contact.html are copied only when site.config.json has "publicPages": true (it ships false until the owner confirms the privacy wording).
+//      They are never part of the offline cache list, and while publicPages is false nothing the game ships may link to them.
 //   5. with --minify, after all of the above, shrinks the game's own code with esbuild: each top-level js/*.js (never js/vendor/) and each css/**/*.css, in place.
 //      File names, the ?v= stamps, the preload links and precache.json do not change; index.html, sw.js, vendor/, json, images and fonts are not touched.
 //      JS: whitespace and syntax only (minifyIdentifiers is off, so every global name the scripts share stays). CSS: full minify. Both are lowered to TARGET, so the output
@@ -16,7 +21,7 @@
 //      naming the file, and the output folder is removed: it never ships unminified or half-minified files (an esbuild warning counts as a failure: for css
 //      esbuild drops what it cannot parse and only warns). esbuild is loaded only when minify is on.
 //   node tools/build-site.mjs --out _site --sha <commit> [--src .] [--minify]
-// buildSite({ src, out, sha, minify = false }) -> { files, version, minified }   files: every file written, relative to out (including precache.json); version: sha;
+// buildSite({ src, out, sha, minify = false, config }) -> { files, version, minified }   config: used instead of reading <src>/site.config.json (the tests build with publicPages on).   files: every file written, relative to out (including precache.json); version: sha;
 //   minified: [{ file, before, after }] for every file minify rewrote (empty without minify)
 import fs from "node:fs";
 import path from "node:path";
@@ -30,6 +35,7 @@ const { dataSrcScripts, linkHrefs, plainScripts, preloadProblems } = createRequi
 const STAMP = /(href|src)="((?:css|js)\/[^"?]+\.(?:css|js))"/g;
 const PRECACHE_DIRS = ["css", "js", "vendor", "icons"];
 const PRECACHE_FILES = ["connect.html", "site.webmanifest"];
+const PUBLIC_PAGES = ["about.html", "privacy.html", "contact.html"];
 const SW_VERSION = /(const VERSION = ")[^"]*(";\s*\/\/ @build-version)/;
 // the oldest browsers the minified output must still run in: Chrome 80 (an old school Chromebook), Safari 15, Firefox 78 (ESR). esbuild lowers newer syntax
 // and css to this; it never emits more. Never leave this at esbuild's default (esnext).
@@ -50,15 +56,29 @@ function walk(dir, base = dir) {
   return out.sort();
 }
 
-function readConfig(src) {
+function readConfig(src, given) {
   const f = path.join(src, "site.config.json");
-  let cfg;
-  try { cfg = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { throw new Error(`buildSite: cannot read ${f}: ${e.message}`); }
+  let cfg = given;
+  if (!cfg) { try { cfg = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { throw new Error(`buildSite: cannot read ${f}: ${e.message}`); } }
   if (!Array.isArray(cfg.include) || !cfg.include.length || cfg.include.some(p => typeof p !== "string" || !p || path.isAbsolute(p) || p.split(/[\\/]/).includes(".."))) {
     throw new Error("buildSite: site.config.json needs include: a list of files and folders inside the project");
   }
   if (typeof cfg.base !== "string" || !cfg.base.startsWith("/") || !cfg.base.endsWith("/")) throw new Error('buildSite: site.config.json needs base, a path like "/ArenaStrike/"');
+  for (const k of ["url", "issuesUrl"]) if (cfg[k] != null && (typeof cfg[k] !== "string" || !/^https:\/\/[^\s"<>{}]+$/.test(cfg[k]))) throw new Error(`buildSite: site.config.json ${k} must be an https address`);
+  if (cfg.publicPages != null && typeof cfg.publicPages !== "boolean") throw new Error("buildSite: site.config.json publicPages must be true or false");
   return cfg;
+}
+
+// {{SITE_URL}} and {{ISSUES_URL}}: the one place the site's address and contact are written (site.config.json). Anything else in double braces is a mistake.
+function fillPlaceholders(html, cfg, file) {
+  const values = { SITE_URL: cfg.url, ISSUES_URL: cfg.issuesUrl };
+  const filled = html.replace(/\{\{([A-Za-z0-9_]*)\}\}/g, (m, name) => {
+    if (!(name in values)) throw new Error(`buildSite: ${file} has the unknown placeholder ${m}`);
+    if (typeof values[name] !== "string") throw new Error(`buildSite: ${file} uses ${m} but site.config.json has no ${name === "SITE_URL" ? "url" : "issuesUrl"}`);
+    return values[name];
+  });
+  if (filled.includes("{{")) throw new Error(`buildSite: ${file} still has a {{ that is not a placeholder`);
+  return filled;
 }
 
 // the files minify rewrites, as paths relative to the site: top-level js/*.js (not js/vendor/ or any other folder) and every css file under css/
@@ -89,11 +109,11 @@ function minifyFiles(outAbs) {
   return done;
 }
 
-export function buildSite({ src = ROOT, out, sha, minify = false } = {}) {
+export function buildSite({ src = ROOT, out, sha, minify = false, config = null } = {}) {
   if (typeof sha !== "string" || !/^[0-9A-Za-z._-]+$/.test(sha)) throw new Error("buildSite: sha is required (the commit this site is built from; letters, digits, . _ - only)");
   if (!out) throw new Error("buildSite: out is required");
   const srcAbs = path.resolve(src), outAbs = path.resolve(out), stamp = sha.slice(0, 7);
-  const cfg = readConfig(srcAbs);
+  const cfg = readConfig(srcAbs, config);
   const include = cfg.include.map(p => path.normalize(p).replace(/[\\/]+$/, ""));
   // the build deletes its output folder first, so never point it at the source, a parent of it, or something being copied
   if (inside(outAbs, srcAbs) || include.some(p => inside(path.join(srcAbs, p), outAbs))) throw new Error(`buildSite: the output folder ${outAbs} is the source folder, contains it, or is inside a path being copied`);
@@ -109,14 +129,26 @@ export function buildSite({ src = ROOT, out, sha, minify = false } = {}) {
       fs.copyFileSync(path.join(srcAbs, rel), path.join(outAbs, rel));
     }
   }
+  // the public pages ship only when the owner has switched them on
+  if (cfg.publicPages === true) {
+    for (const f of PUBLIC_PAGES) {
+      if (!fs.existsSync(path.join(srcAbs, f))) throw new Error(`buildSite: site.config.json has publicPages on, but ${f} does not exist in ${srcAbs}`);
+      fs.copyFileSync(path.join(srcAbs, f), path.join(outAbs, f));
+    }
+  }
 
   // index.html: cache-bust every local css/js URL, then check the page against what is shipped
   const indexFile = path.join(outAbs, "index.html");
   if (!fs.existsSync(indexFile)) throw new Error("buildSite: index.html is not shipped");
   let stamped = 0;
-  const html = fs.readFileSync(indexFile, "utf8").replace(STAMP, (m, attr, url) => { stamped++; return `${attr}="${url}?v=${stamp}"`; });
+  const html = fillPlaceholders(fs.readFileSync(indexFile, "utf8").replace(STAMP, (m, attr, url) => { stamped++; return `${attr}="${url}?v=${stamp}"`; }), cfg, "index.html");
   if (!stamped) throw new Error("buildSite: nothing in index.html matched the stamp rule, so no URL would carry ?v=" + stamp);
   fs.writeFileSync(indexFile, html);
+  // the other pages: placeholders only (they carry no css/js stamps)
+  for (const rel of walk(outAbs).filter(f => f.endsWith(".html") && !f.includes("/") && f !== "index.html")) {
+    const f = path.join(outAbs, rel);
+    fs.writeFileSync(f, fillPlaceholders(fs.readFileSync(f, "utf8"), cfg, rel));
+  }
   const problems = [...preloadProblems(html)];
   const scripts = plainScripts(html);
   for (const h of linkHrefs(html, "modulepreload")) if (/^js\//.test(h) && !scripts.includes(h)) problems.push(`<link rel="modulepreload" href="${h}"> in index.html, but no script tag loads exactly ${h}`);
