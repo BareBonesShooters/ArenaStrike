@@ -604,7 +604,9 @@ const SPC={};const spm=c=>SPC[c]||(SPC[c]=new T.MeshBasicMaterial({color:c}));
 const gunCol=g=>g.coil?{col:0xa5d8ff,life:.16}:g.glow?{col:g.r>=5?0xf0abfc:0x67e8f9,life:.12}:g.multi?{col:0xffa24a,life:.1}:g.scope&&g.d>=100?{col:0xfff1b0,life:.16}:g.pel>1?{col:0xffd070,life:.08}:{col:0xffe9a0,life:.09};
 function spawnFx(x,z,corr){ // the ground splits, light leaks out, and (corrupted) a violet rift opens above the spot
 const col=corr?0xb050ff:0xff9a3c;
-Gfx.crack(x,z,col,1.9,corr?9:6);Gfx.ring(x,.1,z,col,.4,corr?4.4:3,.9,.8);setTimeout(()=>{try{Gfx.ring(x,.1,z,col,.3,2.4,.7,.6)}catch(e){}},260);
+Gfx.crack(x,z,col,1.9,corr?9:6);Gfx.ring(x,.1,z,col,.4,corr?4.4:3,.9,.8);
+const w=WORLD.group; // the second ring is a timer: it belongs to this world, so it is dropped if the map is rebuilt (title reel ended, new match) within 260 ms
+setTimeout(()=>{if(WORLD.group!==w)return;try{Gfx.ring(x,.1,z,col,.3,2.4,.7,.6)}catch(e){}},260);
 Fx.burst({x,y:.2,z},corr?0x6a1a8a:0x5a4632,corr?14:10,3,.1,3,12);
 if(corr){Gfx.column(x,z,0xc060ff,16,1.3);Gfx.flare({x,y:.6,z},0xe0a0ff,5,.9,.6);if(rnd()<.5)Gfx.bolt(x+(rnd()-.5)*3,z+(rnd()-.5)*3,0xd9a0ff,true)}
 snd(corr?"rift":"dig",clamp(1.1-Math.hypot(x-P.x,z-P.z)/60,.2,.9))}
