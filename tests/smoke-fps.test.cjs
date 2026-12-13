@@ -34,11 +34,18 @@ test("fpsProblem is the comparison smoke makes: below the floor is a failure, at
   assert.match(fpsProblem(0, 2), /loop barely ran/, "a frozen page still fails at the lowest useful floor");
 });
 
+test("phoneFramesNeeded: today's 10 frames at the default floor or above, scaled down proportionally below it, never under 2", async () => {
+  const { phoneFramesNeeded } = await mod();
+  for (const [floor, frames] of [[10, 10], [100, 10], [30, 10], [5, 5], [2, 2], [0.5, 2], [1, 2], [7.4, 7], [7.6, 8], [2.4, 2], [3.6, 4]]) assert.equal(phoneFramesNeeded(floor), frames, "floor " + floor);
+});
+
 test("smoke.mjs takes its floor from --min-fps and uses fpsProblem for the check; a bad value exits 2 before any browser starts", () => {
   const src = fs.readFileSync(path.join(ROOT, "tools", "smoke.mjs"), "utf8");
   assert.match(src, /parseMinFps\(argv\)/);
   assert.match(src, /fpsProblem\(fps, MIN_FPS\)/);
   assert.doesNotMatch(src, /fps < 10/, "no hard-coded floor left");
+  assert.match(src, /st\.fr - fr0 < phoneFramesNeeded\(MIN_FPS\)/, "the phone passes use the floor too");
+  assert.doesNotMatch(src, /st\.fr - fr0 < 10\b/, "no hard-coded phone frame count left");
   const r = spawnSync(process.execPath, [path.join(ROOT, "tools", "smoke.mjs"), "--min-fps", "abc"], { encoding: "utf8", timeout: 20000 });
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /--min-fps/);

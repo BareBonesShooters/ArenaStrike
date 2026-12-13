@@ -17,3 +17,9 @@ export function parseMinFps(argv) {
 export function fpsProblem(fps, floor = DEFAULT_MIN_FPS) {
   return fps < floor ? `loop barely ran (${fps.toFixed(1)} frames/s, the floor is ${floor})` : null;
 }
+
+// the phone passes count frames over a fixed window (about 1.5 s of a touch drag) instead of measuring a rate: they need 10 frames at the default floor,
+// and the same share of it when --min-fps is lower (a floor of 5 needs 5 frames, 2 needs 2), never fewer than 2
+export function phoneFramesNeeded(minFps = DEFAULT_MIN_FPS) {
+  return Math.max(2, Math.round(10 * Math.min(1, minFps / DEFAULT_MIN_FPS)));
+}

@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { openGame, sleep } from "./lib/browser.mjs";
-import { parseMinFps, fpsProblem } from "./lib/smoke-fps.mjs";
+import { parseMinFps, fpsProblem, phoneFramesNeeded } from "./lib/smoke-fps.mjs";
 
 const argv = process.argv.slice(2);
 const opt = k => { const i = argv.indexOf("--" + k); return i < 0 ? null : argv[i + 1]; };
@@ -124,7 +124,7 @@ if (!opt("modes") || argv.includes("--phone")) for (const [w, h] of [[844, 390],
     await sleep(500); await touch("touchEnd");
     const st = await p.evaluate(() => ({ state, fr, x: P.x, z: P.z, err: loopErr, nan: !Number.isFinite(P.x + P.z + cam.position.y) }));
     if (st.state !== "play") fails.push("phone match not in play: " + st.state);
-    if (st.fr - fr0 < 10) fails.push("loop barely ran on the phone");
+    if (st.fr - fr0 < phoneFramesNeeded(MIN_FPS)) fails.push("loop barely ran on the phone");
     if (st.err) fails.push("main loop error: " + st.err);
     if (st.nan) fails.push("player or camera went NaN");
     if (Math.hypot(st.x - x0[0], st.z - x0[1]) < .3) fails.push("dragging the move pad did not move the player");
