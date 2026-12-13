@@ -103,12 +103,27 @@ test("coversCanvas: only an opaque, flat page background lets the loop stop draw
   assert.equal(P.coversCanvas(), false);
 });
 
-test("scaleStepAllowed: scale changes are at least 3 s apart", () => {
+test("scaleStepAllowed: only a reversal waits 3 s; a step the same way as the last one, or the first step, goes at once", () => {
   assert.equal(P.SCALE_GAP_MS, 3000);
-  assert.equal(P.scaleStepAllowed(10000, 7000), true);
-  assert.equal(P.scaleStepAllowed(10000, 7001), false);
-  assert.equal(P.scaleStepAllowed(10000, 9999), false);
-  assert.equal(P.scaleStepAllowed(500, -1e9), true, "the first change is never held back");
+  // same direction: a struggling device keeps stepping down at the controller's own pace
+  assert.equal(P.scaleStepAllowed(10000, 10000, -1, -1), true);
+  assert.equal(P.scaleStepAllowed(10001, 10000, -1, -1), true);
+  assert.equal(P.scaleStepAllowed(10000, 9999, 1, 1), true);
+  // reversal: a step up right after a step down (and the other way round) is held back for 3000 ms, then allowed
+  assert.equal(P.scaleStepAllowed(10000, 10000, -1, 1), false);
+  assert.equal(P.scaleStepAllowed(10000, 7001, -1, 1), false);
+  assert.equal(P.scaleStepAllowed(10000, 7000, -1, 1), true);
+  assert.equal(P.scaleStepAllowed(10000, 9999, 1, -1), false);
+  assert.equal(P.scaleStepAllowed(12999, 10000, 1, -1), false);
+  assert.equal(P.scaleStepAllowed(13000, 10000, 1, -1), true);
+  // the first change ever (no direction yet) is never held back
+  assert.equal(P.scaleStepAllowed(500, -1e9, 0, -1), true);
+  assert.equal(P.scaleStepAllowed(500, -1e9, 0, 1), true);
+  assert.equal(P.scaleStepAllowed(500, 400, 0, 1), true);
+  // five steps down in a row, one per ~1.2 s tick, none of them held: 1.0 -> 0.5 in five ticks
+  let t = 0, last = -1e9, dir = 0, n = 0;
+  for (let i = 0; i < 5; i++) { t += 1200; assert.equal(P.scaleStepAllowed(t, last, dir, -1), true, "tick " + i); last = t; dir = -1; n++; }
+  assert.equal(n, 5);
 });
 
 // run a display at `hz` for `secs` seconds against a cap; returns the frames that ran and the longest gap between two of them

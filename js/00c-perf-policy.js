@@ -34,8 +34,9 @@ function shadowEvery({tierName,touch}={}){
 if(touch)return 3;
 const t=String(tierName||"");
 return /^(medium|low|potato)/i.test(t)?2:1}
-// auto-quality: two render-scale changes are at least 3 s apart, so one slow patch cannot step the resolution down and up again within a few frames
-function scaleStepAllowed(now,last){return now-last>=SCALE_GAP_MS}
+// auto-quality hysteresis: a REVERSAL (a step up right after a step down, or the other way round) waits at least 3 s, so one slow patch cannot step the resolution down and up again within
+// a few frames. A step the same way as the last one (prevDir === dir, -1 down / +1 up) and the very first step (prevDir 0) are never held back, so a struggling phone still goes down at the controller's own pace.
+function scaleStepAllowed(now,last,prevDir,dir){return !prevDir||prevDir===dir||now-last>=SCALE_GAP_MS}
 // alpha of a computed CSS colour, or NaN when it cannot be read
 function alphaOf(c){
 if(typeof c!=="string")return NaN;

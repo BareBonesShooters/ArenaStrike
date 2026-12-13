@@ -33,7 +33,7 @@ const QL=[
 {n:"Low",pr:1,sh:0,cloud:1,props:.6,fx:.6,tex:1024,dust:.5,lite:1,tm:0,mz:0,vg:0,post:0,rim:.35,shR:40},
 {n:"Potato",pr:.7,sh:0,cloud:0,props:.4,fx:.4,tex:512,dust:.25,lite:1,tm:0,mz:0,vg:0,post:0,rim:.3,shR:40}];
 const Q=(()=>{
-let acc=0,n=0,skip=90,rs=1,cap=1,hold=0,good=0,upAt=-1e9,noUp=false,secs=0,scaleAt=-1e9; // scaleAt: when the render scale last changed (PerfPolicy keeps two plain scale steps 3 s apart)
+let acc=0,n=0,skip=90,rs=1,cap=1,hold=0,good=0,upAt=-1e9,noUp=false,secs=0,scaleAt=-1e9,scaleDir=0; // scaleAt, scaleDir: when the render scale last changed and which way (-1 down, +1 up); PerfPolicy holds a reversal back for 3 s
 function fit(){rd.setPixelRatio(Math.min(devicePixelRatio||1,QL[S.gfx].pr)*rs);rd.setSize(innerWidth,innerHeight);Post.size()}
 function set(l,keep){
 l=clamp(l|0,0,QL.length-1);S.gfx=l;const q=QL[l];
@@ -54,7 +54,7 @@ if(WORLD.dust)WORLD.dust.visible=q.dust>0;
 acc=n=0;skip=90}
 function pick(v){if(v==="auto"){S.auto=1;S.ac=0;set(HW.tier)}else{S.auto=0;set(+v)}sv()}
 // a resolution change shifts frame times for a moment, so the next frames are skipped instead of being counted as slowness (that used to cascade into needless drops)
-function refit(){fit();skip=45;scaleAt=performance.now()}
+function refit(d){fit();skip=45;scaleAt=performance.now();scaleDir=d}
 function tick(ms){
 if(skip>0){skip--;return}
 if(ms>250||!S.auto)return;acc+=ms;n++;
@@ -64,13 +64,13 @@ if(avg>26){
 good=0;hold=3;cap=Math.min(cap,rs-.04);
 // dropping again soon after a step up means that level is too much for this device: stay below it for the rest of the session
 if(secs-upAt<25)noUp=true;
-// the floor is half resolution on a phone and 0.7 on a computer (PerfPolicy.scaleFloor); the small margin stops 0.7000000000000001 from counting as one more step, which a 3 s gap would turn into a stall
-if(rs>fl+.001){if(PerfPolicy.scaleStepAllowed(performance.now(),scaleAt)){rs=Math.max(fl,rs-.1);refit()}}
-else if(S.gfx<QL.length-1){set(S.gfx+1,true);S.ac=S.gfx;rs=.9;cap=1;refit();sv();toast("Graphics lowered to "+QL[S.gfx].n+" for smoother play")}}
+// the floor is half resolution on a phone and 0.7 on a computer (PerfPolicy.scaleFloor); the small margin stops 0.7000000000000001 from counting as one more, invisible step
+if(rs>fl+.001){if(PerfPolicy.scaleStepAllowed(performance.now(),scaleAt,scaleDir,-1)){rs=Math.max(fl,rs-.1);refit(-1)}}
+else if(S.gfx<QL.length-1){set(S.gfx+1,true);S.ac=S.gfx;rs=.9;cap=1;refit(-1);sv();toast("Graphics lowered to "+QL[S.gfx].n+" for smoother play")}}
 else if(hold>0)hold--;
-else if(avg<19.5&&rs<cap){if(PerfPolicy.scaleStepAllowed(performance.now(),scaleAt)){rs=Math.min(cap,rs+.05);refit()}}
+else if(avg<19.5&&rs<cap){if(PerfPolicy.scaleStepAllowed(performance.now(),scaleAt,scaleDir,1)){rs=Math.min(cap,rs+.05);refit(1)}}
 // smooth for 20 seconds at full resolution: win back a level that an earlier slow patch took away, up to what this device was picked for
-else if(avg<18.5&&rs>=1&&!noUp&&S.gfx>HW.tier&&++good>=20){good=0;upAt=secs;set(S.gfx-1,true);S.ac=Math.max(HW.tier,S.gfx);rs=cap=1;refit();sv();toast("Graphics raised to "+QL[S.gfx].n)}}
+else if(avg<18.5&&rs>=1&&!noUp&&S.gfx>HW.tier&&++good>=20){good=0;upAt=secs;set(S.gfx-1,true);S.ac=Math.max(HW.tier,S.gfx);rs=cap=1;refit(1);sv();toast("Graphics raised to "+QL[S.gfx].n)}}
 return{set,pick,tick,get scale(){return rs},reset(){acc=n=0;skip=90;cap=1}}})();
 rd.shadowMap.autoUpdate=false;
 Q.set(S.gfx==null?1:S.gfx);
@@ -78,10 +78,11 @@ Q.set(S.gfx==null?1:S.gfx);
 // preventDefault() on the loss is what lets the browser give the context back. three.js re-uploads its own textures, geometry and programs once it is restored, Q.set() below rebuilds the
 // render size, shadow map and post-processing targets through the usual fit() path, Warm.kick() compiles the current world's shaders again, and Auto drops a level so it does not happen again.
 const GLCtx={lost:false};
-rd.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();GLCtx.lost=true});
+// One calm toast per loss and one per recovery (a repeated event while already lost, or restored without a loss, says nothing), so a context that never comes back does not look like a silent freeze.
+rd.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();if(GLCtx.lost)return;GLCtx.lost=true;try{toast("Graphics interrupted. Reconnecting...",6000)}catch(e){}});
 rd.domElement.addEventListener("webglcontextrestored",()=>{
-GLCtx.lost=false;
-try{if(S.auto&&S.gfx<QL.length-1){Q.set(S.gfx+1);S.ac=S.gfx;sv();toast("Graphics driver reset. Lowered to "+QL[S.gfx].n)}else Q.set(S.gfx)}catch(e){}
+const was=GLCtx.lost;GLCtx.lost=false;
+try{if(S.auto&&S.gfx<QL.length-1){Q.set(S.gfx+1);S.ac=S.gfx;sv();toast("Graphics driver reset. Lowered to "+QL[S.gfx].n)}else{Q.set(S.gfx);if(was)toast("Graphics restored")}}catch(e){}
 try{Warm.kick()}catch(e){}});
 
 let lastT=performance.now(),clock=0,loopErr="",fr=0;
@@ -123,9 +124,10 @@ let playMarked=0;
 const SHO={tierName:"",touch:false},SHC={x:0,y:0,z:0,w:-1,v:"",s:""};
 function shadowCut(){const p=cam.position,dx=p.x-SHC.x,dy=p.y-SHC.y,dz=p.z-SHC.z,cut=dx*dx+dy*dy+dz*dz>16||SHC.w!==Warm.gen||SHC.v!==view||SHC.s!==state;SHC.x=p.x;SHC.y=p.y;SHC.z=p.z;SHC.w=Warm.gen;SHC.v=view;SHC.s=state;return cut}
 // body.pg-open is set while a page (shop, loadout, settings...) is showing (js/10-ui-pages.js). The world is skipped behind it only when that page's own style is opaque: today it is a thin
-// dark gradient with a blurred glass sheet on top, so the world shows through and the lobby keeps its normal reduced rate. Read once per opening, not per frame.
-let pgSeen=false,pgHides=false;
-function pgCovers(){if(!document.body.classList.contains("pg-open")){pgSeen=false;return false}
+// dark gradient with a blurred glass sheet on top, so the world shows through: it is still drawn, but at half the lobby rate (pgOn doubles the lobby's skip divisor in loop()). The opaque check
+// is read once per opening, not per frame.
+let pgSeen=false,pgHides=false,pgOn=false;
+function pgCovers(){pgOn=document.body.classList.contains("pg-open");if(!pgOn){pgSeen=false;return false}
 if(!pgSeen){pgSeen=true;const el=$("pg");pgHides=!!el&&PerfPolicy.coversCanvas(getComputedStyle(el))}return pgHides}
 function loop(now){
 requestAnimationFrame(loop);
@@ -140,8 +142,8 @@ const playing=state==="play",paused=state==="pause";
 // an opaque page (checked once per opening) hides the world, so a lobby behind it is not drawn at all; lastT and clock above keep running, so the first frame after it closes has a normal dt
 const pgHid=pgCovers(); // asked every frame so the once-per-opening check resets whenever the page is closed
 if(pgHid&&!playing&&!paused&&state!=="title")return;
-// the lobby orbit is slow, so it renders at half rate (a third on weak settings) and leaves the GPU free for the blurred panels
-if(!playing&&!paused&&state!=="title"&&fr%(S.gfx>2?(SOFT?6:3):2)){return}
+// the lobby orbit is slow, so it renders at half rate (a third on weak settings) and leaves the GPU free for the blurred panels; behind an open page, which hides most of it, at half of that again
+if(!playing&&!paused&&state!=="title"&&fr%((S.gfx>2?(SOFT?6:3):2)*(pgOn?2:1))){return}
 // a paused scene is static, so it only needs an occasional redraw
 if(paused&&fr%(S.gfx>2?4:2)){return}
 if(playing){update(dt*Death.frame(dt)*HitStop.k(dt));Q.tick(fcap?Math.max(1,raw-(1000/fcap-1000/60)):raw)}
