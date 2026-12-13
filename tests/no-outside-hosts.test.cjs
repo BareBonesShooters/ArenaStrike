@@ -33,3 +33,24 @@ test("the scan flags a host that is not on the list", () => {
     assert.deepEqual(scanOutsideHosts(tmp), [{ file: "index.html", line: 2, host: "cdn.bad.example" }]);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test("the scan also flags the removed hosts written as bare hostnames, once each", () => {
+  const tmp = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "outside-hosts-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "tools", "lib"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "css"));
+    fs.mkdirSync(path.join(tmp, "js", "vendor"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "tools", "lib", "allowed-hosts.json"), '["ok.example"]');
+    // the old connect.html line: a bare hostname in <code>, no https:// in front of it
+    fs.writeFileSync(path.join(tmp, "connect.html"), "<ul>\n<li><code>cdnjs.cloudflare.com</code> (sound and online-party libraries)</li>\n</ul>");
+    fs.writeFileSync(path.join(tmp, "css", "a.css"), "/* was fonts.googleapis.com */\n@import url(https://fonts.gstatic.com/x.css);");
+    fs.writeFileSync(path.join(tmp, "js", "a.js"), 'const h="FONTS.GSTATIC.COM";');
+    fs.writeFileSync(path.join(tmp, "js", "vendor", "lib.js"), "// cdnjs.cloudflare.com is fine inside third-party code");
+    assert.deepEqual(scanOutsideHosts(tmp), [
+      { file: "connect.html", line: 2, host: "cdnjs.cloudflare.com" },
+      { file: "css/a.css", line: 1, host: "fonts.googleapis.com" },
+      { file: "css/a.css", line: 2, host: "fonts.gstatic.com" },
+      { file: "js/a.js", line: 1, host: "fonts.gstatic.com" },
+    ]);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
