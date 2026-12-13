@@ -62,8 +62,8 @@ Things to read honestly in these tables:
 | Gate | Result | Time |
 |---|---|---|
 | `npm run finish` (full, not quick) | All gates passed | 72 s in total |
-| check (syntax, tests, line endings, script tags, added lines, outside hosts, preload links) | Passed, 82 files | 7.5 s |
-| `npm test` | 136 tests, 136 passed, 0 failed | about 1 s |
+| check (syntax, tests, line endings, script tags, added lines, outside hosts, preload links) | Passed, 83 files | 7.5 s |
+| `npm test` | 151 tests, 151 passed, 0 failed | about 1 s |
 | smoke (every mode) | 9 of 9 modes passed; 60 fps in every mode | 35.5 s |
 | perf (`node tools/perf.mjs`) | 40 views, 0 over budget | 14.3 s |
 | shots (picture comparison) | 128 pictures, none reported as changed | 14.0 s |
@@ -71,7 +71,7 @@ Things to read honestly in these tables:
 | Load probe, minified build, 3 profiles | Ran, 0 page errors, 0 failed requests | 87 s |
 | `--offline-second-visit` (minified, 3 profiles) | PASS on desktop, mid and low | 124 s |
 | `--update-flow` | PASS | 13 s |
-| `--partial-precache` | PASS: 44 of 94 files cached, offline shows the start-up message, online plays and fetches the 3 missing files | 21 s |
+| `--partial-precache` | PASS: 44 of 95 files cached, offline shows the start-up message, online plays and fetches the 3 missing files | 21 s |
 | probe-account-deferral | PASS (guest, blocked, signed-in, stalled, missing) | about 6 s |
 | probe-audio-unlock | PASS (desktop, touch, return, baking) | about 2 s |
 | probe-context-loss | One FAIL on the first run (see below), then PASS on 4 reruns out of 4 | about 16 s |

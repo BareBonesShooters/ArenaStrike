@@ -19,7 +19,7 @@ The game scripts are classic scripts sharing one global scope, so keep the load 
 
 Checks, offline play and deploy
 - First time: `npm install`, then `npm run hooks` (runs `npm run check` before every commit). Every command, its flags and its timing: [tools/README.md](tools/README.md).
-- `npm test` runs `node --test tests/`. `npm run check` is the fast gate (syntax, tests, line endings, script tags, no outside hosts). `npm run smoke` plays every mode headless. `npm run perf` compares draw calls and frame time with `tools/perf-baseline.json`. `npm run shots` renders every map and diffs it against `shots/baseline`. `npm run load` measures the first load (time to title and to playable, bytes, requests, hosts) and, with flags, offline play and the update toast. `npm run finish` runs check, smoke, perf and shots in one go.
+- `npm test` runs `node --test "tests/*.test.cjs"`. `npm run check` is the fast gate (syntax, tests, line endings, script tags, no outside hosts). `npm run smoke` plays every mode headless. `npm run perf` compares draw calls and frame time with `tools/perf-baseline.json`. `npm run shots` renders every map and diffs it against `shots/baseline`. `npm run load` measures the first load (time to title and to playable, bytes, requests, hosts) and, with flags, offline play and the update toast. `npm run finish` runs check, smoke, perf and shots in one go.
 - Probes, run as `node tools/<name>.mjs`: `probe-account-deferral` (the account backend stays out of start-up), `probe-audio-unlock` (audio unlocks on the first click or tap), `probe-context-loss` (the game survives a lost WebGL context), `probe-lobby-pause` (the lobby draws less behind an open page and resumes cleanly), `probe-conn-check` (Help's "Check my connection").
 - The game needs only its own host to become playable: fonts, Howler.js and PeerJS are self-hosted (PeerJS loads when you host or join, and online parties then also contact the PeerJS broker). The account backend (Supabase) loads after the game is playable and is optional.
 - After the first visit the game plays offline. The service worker (`sw.js`) fills its cache from `precache.json` once the game is playable, and when a new deploy is ready a toast says "Update ready, reload to apply". It does nothing on an unbuilt checkout, only on the deployed build.
@@ -47,7 +47,7 @@ Reward codes and developer access
 - The game reads the code list directly; `js/reward-codes.js` and `GAME_CODES` are no longer used. The Deploy game workflow needs no secret and builds the site itself (see "Checks, offline play and deploy" above). Reward checks require HTTPS or localhost to preserve hashed claim history.
 - Custom mode requires the separate, case-sensitive developer code on the Redeem codes page. Unlock it to open Battle Simulator or Sandbox, or return to Monster Rush and switch Custom mode On. Access is remembered on this device until Lock access (with the account backend configured, developer status comes from the signed-in account's role instead); old saved Grind settings no longer enable it automatically. Online co-op cannot use Custom mode.
 - The shipped password is a SHA-256 digest in `DevAccess`. To change it, hash a new game-only password with SHA-256 and replace `passwordHash`. Password checks require HTTPS or localhost. This is a client-side convenience lock, not secure authorization; a server would be needed to enforce developer privileges against modified clients.
-- Run the regression checks with `npm test` (`node --test tests/`).
+- Run the regression checks with `npm test` (`node --test "tests/*.test.cjs"`).
 - Reward codes are public in the game's source, and saves are local to each browser. Custom mode keeps its separate password. Secure account-based rewards would require a server.
 
 Custom battles and previews
@@ -111,7 +111,7 @@ New in Beta 1.6 (and Beta 1.5)
 Libraries and credits
 - Three.js r187 (MIT) - 3D rendering
 - Howler.js (MIT, goldfire/howler.js) - audio playback; every sound is synthesised in code, rendered once, then played through Howler
-- PeerJS (MIT) - online/party play
+- PeerJS (MIT) - online/party play; it bundles webrtc-adapter 9.0.1 (BSD-3-Clause), whose notice is js/vendor/webrtc-adapter-LICENSE.txt
 - Supabase JS (MIT) - the optional account backend, loaded after the game is playable
 - Outfit (SIL Open Font License 1.1) - the game's main font, self-hosted
 - game-icons.net (CC BY 3.0, by Lorc, Delapouite and contributors) - item emblems and menu icons, inlined as SVG

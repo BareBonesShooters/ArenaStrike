@@ -9,7 +9,7 @@
 //  - the cache is filled only after the page posts {type:"ready"} (js/11-main-loop.js, once the game is playable): precache.json plus index.html and arena-logo.svg, 4 at a time,
 //    low priority, a request that fails is skipped, a full disk stops the fill quietly. A later visit carries on where this one stopped.
 //  - the cache is named as3d-<VERSION>. Activating deletes every other cache that starts with as3d- (the old v2 worker's as3d-v2 included), and no cache that is not ours.
-//  - updates: a new worker never calls skipWaiting by itself. When it has installed while an older one is serving, it posts {type:"update"} to the open pages, which show
+//  - updates: a new worker never calls skipWaiting by itself. When it has installed while an older one is serving, it posts {type:"update", version} (its build) to the open pages; a page that is already that build says nothing, any other shows
 //    "Update ready, reload to apply". The older worker applies it when the player reloads or opens the game again: its next page navigation, when answered fresh from the network (never from the cache), tells the waiting worker
 //    {type:"skip"}, the waiting worker calls skipWaiting, and on activate it claims the pages. Pages that stay open untouched keep the build they started with.
 //    The one exception is the first v3 over the old v2 worker (network first, no precache, nothing to keep consistent): it takes over at once.
@@ -36,7 +36,7 @@ self.addEventListener("install", e => {
     let legacy = false;
     try { legacy = (await caches.keys()).some(k => /^as3d-v\d+$/.test(k)); } catch (err) {}
     if (legacy) self.skipWaiting(); // the old network-first worker has no precache to keep consistent
-    else await tell({ type: "update" });
+    else await tell({ type: "update", version: VERSION });
   })());
 });
 
@@ -68,7 +68,10 @@ async function fill() {
   const one = async u => {
     try {
       const res = await fetch(new Request(u, { cache: "no-cache", priority: "low" })); // no-cache: ask the server whether our copy is current, so a 10 minute old copy of another build cannot slip in
-      if (res.status === 200 && res.type === "basic") await cache.put(u, res);
+      if (res.status === 200 && res.type === "basic") {
+        if (u === url("index.html") && !(await res.clone().text()).includes("?v=" + STAMP)) return false; // a deploy landing mid-fill: that page names another build's files (same rule as keep())
+        await cache.put(u, res);
+      }
     } catch (err) { return quota(err); }
     return false;
   };

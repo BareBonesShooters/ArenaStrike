@@ -7,7 +7,7 @@ const block = src.slice(src.indexOf("const SWPage="), src.indexOf("\nlet playMar
 assert.ok(block.startsWith("const SWPage=") && block.includes("Update ready, reload to apply"), "found the SWPage block");
 
 const worker = () => ({ posted: [], postMessage(m) { this.posted.push(JSON.parse(JSON.stringify(m))); }, listeners: {}, addEventListener(t, f) { this.listeners[t] = f; } });
-function page({ controller = true, active = worker(), waiting = null, installing = null, noWorker = false, idleApi = true } = {}) {
+function page({ controller = true, active = worker(), waiting = null, installing = null, noWorker = false, blocked = false, idleApi = true, stamp = "abc1234" } = {}) {
   const env = { toasts: [], idle: [], timers: [], updates: 0, active, waiting, installing, listeners: {} };
   const reg = {
     get active() { return env.active; }, get waiting() { return env.waiting; }, get installing() { return env.installing; },
@@ -15,7 +15,8 @@ function page({ controller = true, active = worker(), waiting = null, installing
   };
   const sw = { controller: controller ? {} : null, ready: Promise.resolve(reg), listeners: {}, addEventListener(t, f) { sw.listeners[t] = f; } };
   const ctx = vm.createContext({
-    navigator: noWorker ? {} : { serviceWorker: sw }, window: idleApi ? { requestIdleCallback: true } : {}, performance: { now: () => 0 },
+    navigator: blocked ? { get serviceWorker() { throw new Error("SecurityError: Failed to read the 'serviceWorker' property from 'Navigator': Access is denied for this document."); } } : noWorker ? {} : { serviceWorker: sw }, window: idleApi ? { requestIdleCallback: true } : {}, performance: { now: () => 0 },
+    document: { querySelector: sel => (stamp && /00b-boot/.test(sel) ? { getAttribute: () => "js/00b-boot.js?v=" + stamp } : null) }, // the page's own build stamp: the ?v= on its boot script
     toast: (t, ms) => env.toasts.push([t, ms]), requestIdleCallback: f => env.idle.push(f), setTimeout: (f, ms) => env.timers.push([f, ms]), Promise,
   });
   vm.runInContext(block + "\nthis.SWPage=SWPage;", ctx);
@@ -28,6 +29,15 @@ test("no service worker support: ready() does nothing and does not throw", () =>
   const p = page({ noWorker: true });
   p.page.ready();
   assert.deepEqual(p.idle, []);
+  assert.deepEqual(p.toasts, []);
+});
+
+test("a blocked service worker (Chrome throws SecurityError on the read when site data is blocked or in a sandboxed frame): the script still loads, ready() does nothing", () => {
+  let p;
+  assert.doesNotThrow(() => { p = page({ blocked: true }); }, "reading navigator.serviceWorker must not abort the last game script, or the loop never starts");
+  assert.doesNotThrow(() => p.page.ready());
+  assert.deepEqual(p.idle, []);
+  assert.deepEqual(p.timers, []);
   assert.deepEqual(p.toasts, []);
 });
 
@@ -91,4 +101,52 @@ test("without requestIdleCallback the post still happens, from a timer", async (
   assert.equal(p.timers.length, 1);
   p.timers[0][0](); for (let i = 0; i < 5; i++) await Promise.resolve();
   assert.deepEqual(p.active.posted, [{ type: "ready" }]);
+});
+
+// a returning player's page is already the newest build: the worker installs after that page loaded, but there is nothing to reload for, so no toast.
+// The worker names the build it is in its {type:"update"} message (its full sha; the page's stamp is the first 7 characters).
+const FULL = "abc1234def5678abc1234def5678abc1234def56", OTHER = "9999999def5678abc1234def5678abc1234def56";
+
+test("an update message for the build this page already is shows no toast (the stamp is the first 7 characters of the worker's version)", () => {
+  const p = page({ stamp: "abc1234" });
+  p.sw.listeners.message({ data: { type: "update", version: FULL } });
+  p.sw.listeners.message({ data: { type: "update", version: "abc1234" } });
+  assert.deepEqual(p.toasts, []);
+});
+
+test("an update message for another build, or one with no version (an older worker), still shows the toast once", () => {
+  const p = page({ stamp: "abc1234" });
+  p.sw.listeners.message({ data: { type: "update", version: OTHER } });
+  p.sw.listeners.message({ data: { type: "update" } });
+  assert.equal(p.toasts.length, 1);
+  const q = page({ stamp: "abc1234" });
+  q.sw.listeners.message({ data: { type: "update" } });
+  assert.equal(q.toasts.length, 1, "no version: the toast, as before");
+});
+
+test("a page with no stamp of its own (a plain checkout) never matches a version", () => {
+  const p = page({ stamp: "" });
+  p.sw.listeners.message({ data: { type: "update", version: FULL } });
+  assert.equal(p.toasts.length, 1);
+});
+
+test("the worker's own statechange and waiting signals do not toast on a page that was just told it already is that build", async () => {
+  const n = worker(), p = page({ installing: n, stamp: "abc1234" });
+  p.sw.listeners.message({ data: { type: "update", version: FULL } }); // sent while the worker installs, before the page looks
+  p.page.ready(); await p.flush();
+  n.state = "installed"; p.waiting = n; p.installing = null;
+  n.listeners.statechange();
+  assert.deepEqual(p.toasts, [], "installing then installed");
+  const w = worker(), q = page({ waiting: w, stamp: "abc1234" });
+  q.sw.listeners.message({ data: { type: "update", version: FULL } });
+  q.page.ready(); await q.flush();
+  assert.deepEqual(q.toasts, [], "already waiting when the page looks");
+  assert.deepEqual(w.posted, [{ type: "ready" }], "it is still told to fill its cache");
+});
+
+test("a later deploy while the page stays open still toasts", () => {
+  const p = page({ stamp: "abc1234" });
+  p.sw.listeners.message({ data: { type: "update", version: FULL } });
+  p.sw.listeners.message({ data: { type: "update", version: OTHER } });
+  assert.equal(p.toasts.length, 1);
 });

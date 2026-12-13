@@ -22,8 +22,9 @@
 //                                (counting the requests that really reached the server up to playable, against the baseline's), then switch the network off and
 //                                load once more. PASS = the title and the playable mark appear offline and the second visit needs at most a quarter of the baseline's requests.
 //   --update-flow                pass/fail check, runs alone on the first --profiles entry: builds two copies of the site (different shas, build B's js/00a-tune.js carries a marker),
-//                                serves A and visits, serves B and visits again, then reloads. PASS = the cache holds only A at first; the page of B shows the toast
-//                                "Update ready, reload to apply" and gets B's scripts, not A's; after the reload only B's cache is left and B's copy is served.
+//                                serves A and visits (that tab stays open), serves B and visits again in a second tab, then reloads that tab. PASS = the cache holds only A at first;
+//                                the old tab (build A's page) shows the toast "Update ready, reload to apply" and the new tab (build B's page, already the newest) does not;
+//                                the new tab gets B's scripts, not A's; after the reload only B's cache is left and B's copy is served.
 //   --partial-precache           pass/fail check, runs alone on the first --profiles entry: after the service worker starts filling its cache the server cuts off every second
 //                                request (scripts, styles, fonts, images; never the pages, precache.json or sw.js), then the network goes off and the game loads: PASS = the game
 //                                or the boot watchdog message shows (never a blank page); then back online a file that is not in the cache comes from the network and the game plays.
@@ -179,20 +180,24 @@ async function updateFlow(browser, gameUrl, profile, label) {
   const why = []; const check = (ok, text) => { if (!ok) why.push(text); return ok; };
   const tuneFromPage = page => page.evaluate(async stamp => (await fetch(`js/00a-tune.js?v=${stamp}`)).text(), stampB).catch(() => "");
   server.setDir(dirA);
-  const { context, page, cdp } = await openPage(browser, profile);
+  let { context, page, cdp } = await openPage(browser, profile);
+  const toastShown = pg => pg.evaluate(() => [...document.querySelectorAll("#toasts .toast")].some(t => /Update ready, reload to apply/.test(t.textContent)));
   try {
     await page.goto(gameUrl + "index.html", { waitUntil: "commit", timeout: TIMEOUT }).catch(() => {});
     check(await waitMark(page, "as3d-playable", TIMEOUT), "build A never became playable");
     const a = await waitFilled(page, "as3d-" + shaA, urlsA, TIMEOUT);
     check(a.done && names(a.st).join() === "as3d-" + shaA, "after visit 1 the caches are " + JSON.stringify(names(a.st)) + ", wanted only as3d-" + shaA + " and full");
+    const stale = page; page = await context.newPage(); // build A's tab stays open (it is the one that must be told); the visit after the deploy happens in a new tab
     server.setDir(dirB); // the deploy
     // the player opens the game again after the 10 minutes the host lets index.html stay in the browser's HTTP cache (emptied here), by navigating to the address
     // (Playwright's page.reload() does not start the browser's check for a new sw.js; a real visit does)
     await cdp.send("Network.clearBrowserCache");
     await page.goto(gameUrl + "index.html", { waitUntil: "commit", timeout: TIMEOUT }).catch(() => {});
     check(await waitMark(page, "as3d-playable", TIMEOUT), "build B never became playable");
-    const toast = await page.waitForFunction(() => [...document.querySelectorAll("#toasts .toast")].some(t => /Update ready, reload to apply/.test(t.textContent)), null, { timeout: 30000, polling: 100 }).then(() => true, () => false);
-    check(toast, 'the toast "Update ready, reload to apply" never appeared on the visit after the deploy');
+    const toast = await stale.waitForFunction(() => [...document.querySelectorAll("#toasts .toast")].some(t => /Update ready, reload to apply/.test(t.textContent)), null, { timeout: 30000, polling: 100 }).then(() => true, () => false);
+    check(toast, 'the toast "Update ready, reload to apply" never appeared on the open tab of the old build after the deploy');
+    await sleep(SETTLE + 2000); // the new tab's own look at the worker (after its playable frame, up to 4 s idle) has happened by now
+    check(!(await toastShown(page)), "the tab that loaded the newest build showed 'Update ready' (it is already the newest: nothing to reload for)");
     const boot = await page.evaluate(() => document.querySelector('script[type="module"][src*="00b-boot"]')?.getAttribute("src") || "");
     check(boot.endsWith("?v=" + stampB), "the page after the deploy is not build B's (boot script " + boot + ")");
     check((await tuneFromPage(page)).includes("build B"), "build A's cached copy of a script was served to build B's page");
@@ -206,9 +211,9 @@ async function updateFlow(browser, gameUrl, profile, label) {
     check(!!st["as3d-" + shaB] && !st["as3d-" + shaB].missing.length, "build B's cache is not full after the reload: missing " + JSON.stringify((st["as3d-" + shaB] || { missing: ["(no cache)"] }).missing.slice(0, 3)));
     check((await tuneFromPage(page)).includes("build B"), "after the reload build B's script is not the one served");
     await sleep(SETTLE + 2000);
-    const again = await page.evaluate(() => [...document.querySelectorAll("#toasts .toast")].some(t => /Update ready/.test(t.textContent)));
+    const again = await toastShown(page);
     check(!again, "the update toast showed again after the update was applied");
-    verdict("update-flow", label, !why.length, why.length ? why.join("; ") : `toast shown after the deploy, B's scripts served, A's cache kept until the reload, only B's cache after it (as3d-${shaB.slice(0, 7)}...)`);
+    verdict("update-flow", label, !why.length, why.length ? why.join("; ") : `toast shown on the old tab and not on the new one after the deploy, B's scripts served, A's cache kept until the reload, only B's cache after it (as3d-${shaB.slice(0, 7)}...)`);
   } catch (e) { verdict("update-flow", label, false, "check crashed: " + String(e.message || e).split("\n")[0]); }
   finally { server.setDrop(null); await context.close(); }
 }

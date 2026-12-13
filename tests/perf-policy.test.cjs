@@ -164,3 +164,10 @@ test("pace: no cap runs every refresh, a screen slower than the cap loses nothin
   assert.equal(P.pace(p, 7001, 30), true);
   assert.equal(P.pace(p, 7010, 30), false);
 });
+
+test("the Settings frame-rate list says what Default means on each kind of device", () => {
+  const ui = fs.readFileSync(path.join(__dirname, "..", "js", "10-ui-pages.js"), "utf8");
+  assert.ok(ui.includes('[["","Default (60 on phones, no limit on computers)"],["none","No limit"]'), "first option of the Frame rate limit list");
+  assert.equal(P.fpsCap({ opt: {}, touch: true, tierName: "Medium" }), 60, "what the label says: a phone's Default is 60");
+  assert.equal(P.fpsCap({ opt: {}, touch: false, tierName: "Medium" }), 0, "and a computer's is no limit (0 = no cap)");
+});

@@ -61,3 +61,18 @@ test("triggers, permissions and concurrency are as before", () => {
   assert.match(jobs().build, /if: github\.ref == 'refs\/heads\/main'/);
   assert.match(jobs().build, /actions\/configure-pages@v5/);
 });
+
+// CI runs these on Node 22, whose test runner treats a positional argument as a glob, so a bare directory (node --test tests/) fails there while it works on newer Node.
+// Both callers (npm test and npm run check) must pass the explicit glob, and it must match every file in tests/.
+test("npm test and npm run check pass an explicit glob that matches every test file, not a bare directory", () => {
+  const root = path.join(__dirname, "..");
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const chk = fs.readFileSync(path.join(root, "tools", "check.mjs"), "utf8");
+  const GLOB = "tests/*.test.cjs";
+  assert.equal(pkg.scripts.test, 'node --test "' + GLOB + '"');
+  assert.ok(chk.includes('["--test", "' + GLOB + '"]'), "tools/check.mjs spawns node --test with the glob");
+  assert.doesNotMatch(chk, /"--test", "tests\/"/, "no bare directory in check.mjs");
+  const files = fs.readdirSync(__dirname);
+  const matched = files.filter(f => /^[^/]*\.test\.cjs$/.test(f));
+  assert.deepEqual(files.filter(f => !matched.includes(f)), [], "every file in tests/ is a *.test.cjs, so the glob runs all of them");
+});

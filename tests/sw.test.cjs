@@ -68,7 +68,7 @@ function boot({ version = "abc1234", active = false, waiting = null, net = {}, s
   return env;
 }
 const NET_INDEX = '<html><script src="js/a.js?v=abc1234"></script>net</html>', LATE_INDEX = '<html><script src="js/a.js?v=abc1234"></script>late net</html>'; // index.html as this build (abc1234) serves it
-const SITE = { "precache.json": JSON.stringify({ version: "abc1234", urls: ["css/a.css", "js/a.js", "js/b.js", "connect.html"] }), "index.html": "<html>net</html>", "arena-logo.svg": "<svg/>", "css/a.css": "a", "js/a.js": "a", "js/b.js": "b", "connect.html": "<html>c</html>" };
+const SITE = { "precache.json": JSON.stringify({ version: "abc1234", urls: ["css/a.css", "js/a.js", "js/b.js", "connect.html"] }), "index.html": NET_INDEX, "arena-logo.svg": "<svg/>", "css/a.css": "a", "js/a.js": "a", "js/b.js": "b", "connect.html": "<html>c</html>" };
 
 test("unstamped (a plain checkout), the worker leaves every request and every cache alone", async () => {
   const env = boot({ version: "dev", net: SITE, stores: { "as3d-old": { "x.js": "x" } } });
@@ -88,6 +88,16 @@ test("nothing is downloaded until the page says ready; then precache.json, the s
   assert.deepEqual(env.cached("as3d-abc1234"), ["arena-logo.svg", "connect.html", "css/a.css", "index.html", "js/a.js", "js/b.js"]);
   assert.ok(env.fetched.slice(1).every(f => f.cache === "no-cache"), "each file is revalidated, so an older build's copy in the browser's HTTP cache cannot be stored as this build's");
   assert.deepEqual([...env.store.keys()], ["as3d-abc1234"]);
+});
+
+test("the fill stores index.html only when it is this build's page (?v=<stamp>), like a navigation does: a deploy landing mid-fill must not leave a foreign page in this build's cache", async () => {
+  const NEXT = '<html><script src="js/a.js?v=def5678"></script>build B</html>';
+  const foreign = boot({ net: { ...SITE, "index.html": NEXT } });
+  await foreign.fire("message", { data: { type: "ready" } });
+  assert.deepEqual(foreign.cached("as3d-abc1234"), ["arena-logo.svg", "connect.html", "css/a.css", "js/a.js", "js/b.js"], "everything but the foreign index.html");
+  const own = boot({ net: SITE });
+  await own.fire("message", { data: { type: "ready" } });
+  assert.ok(own.cached("as3d-abc1234").includes("index.html"), "this build's own index.html is stored");
 });
 
 test("a failed request is skipped without stopping the rest, and a second ready only fetches what is missing", async () => {
@@ -129,7 +139,10 @@ test("first install just installs; an update install waits and tells the pages; 
   const update = boot({ active: true, stores: { "as3d-0000000": { "js/a.js": "old" } } });
   await update.fire("install");
   assert.equal(update.skipped, 0, "the waiting worker does not take over by itself");
-  assert.deepEqual(plain(update.posted), [{ type: "update" }, { type: "update" }], "both open pages are told");
+  assert.deepEqual(plain(update.posted), [{ type: "update", version: "abc1234" }, { type: "update", version: "abc1234" }], "both open pages are told, with the build this worker is (a page that already is that build shows no toast)");
+  const sha = "abc1234def5678abc1234def5678abc1234def56", full = boot({ version: sha, active: true, stores: { "as3d-0000000": { "js/a.js": "old" } } });
+  await full.fire("install");
+  assert.equal(plain(full.posted)[0].version, sha, "the full sha is sent; the page compares its first 7 characters");
   const legacy = boot({ active: true, stores: { "as3d-v2": { "index.html": "x" } } });
   await legacy.fire("install");
   assert.equal(legacy.skipped, 1, "v2 had no precache, so v3 takes over at once");

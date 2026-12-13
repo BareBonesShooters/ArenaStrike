@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // npm run check: the fast gate run before every commit (a few seconds).
 //  1. syntax of every JS file          4. index.html loads every js/*.js once, and nothing missing
-//  2. node --test tests/               5. lines added since HEAD: no console.log, no unguarded localStorage, no debugger
+//  2. node --test "tests/*.test.cjs"    5. lines added since HEAD: no console.log, no unguarded localStorage, no debugger
 //  3. line endings match tools/eol.json, no mixed files
 //  6. index.html, connect.html, css and js name no outside host except those in tools/lib/allowed-hosts.json (one host to play)
 //  7. every data-src script in index.html has a matching <link rel="preload" as="script"> (and no preload link points at a script that is not loaded)
@@ -26,10 +26,10 @@ for (const f of jsFiles) {
 }
 
 // 2. tests
-const tr = spawnSync(process.execPath, ["--test", "tests/"], { encoding: "utf8" });
+const tr = spawnSync(process.execPath, ["--test", "tests/*.test.cjs"], { encoding: "utf8" });
 if (tr.status) {
   const lines = (tr.stdout + tr.stderr).split("\n").filter(l => /^not ok|AssertionError|Error:|expected|actual/.test(l.trim())).slice(0, 12);
-  fails.push("tests   node --test tests/ failed:\n          " + lines.join("\n          "));
+  fails.push("tests   node --test tests/*.test.cjs failed:\n          " + lines.join("\n          "));
 }
 
 // 3. line endings

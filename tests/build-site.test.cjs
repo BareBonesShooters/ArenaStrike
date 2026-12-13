@@ -268,6 +268,14 @@ test("minify changes bytes only: same files list, same precache.json, same stamp
   assert.ok(linkHrefs(html, "modulepreload").includes(boot));
 });
 
+test("the boot watchdog's marker for the last game script survives minify: js/11-main-loop.js still declares a top-level function loop, and the watchdog tests for it", async () => {
+  const { out } = await minified();
+  const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
+  assert.match(html, /typeof loop==="function"/, "the inline watchdog tests the global loop");
+  const main = fs.readFileSync(path.join(out, "js", "11-main-loop.js"), "utf8");
+  assert.match(main, /(^|[;}\n])function loop\(/, "esbuild does not rename or drop a top-level function in a classic script");
+});
+
 test("minify touches only js/*.js and css/**/*.css: vendor, sw.js, index.html, json, images and fonts are byte for byte what the plain build wrote", async () => {
   const { out } = await minified();
   const minifiable = f => (/^js\/[^/]+\.js$/.test(f)) || /^css\/.+\.css$/.test(f);

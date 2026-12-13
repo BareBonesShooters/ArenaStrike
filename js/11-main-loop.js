@@ -113,9 +113,12 @@ get busy(){if(busy&&performance.now()-since>Tune.n("warm.maxMs",1500,200,5000))b
 get gen(){return gen}}})(); // gen: counts world builds (buildWorld calls kick), so the shadow cadence can redraw the shadow map on the first frame of a new world
 // Service worker (sw.js): once the game is playable, tell it to start filling its offline cache (it never starts earlier, so the first visit is not slowed), and show
 // one small toast when a newer build is waiting (the worker posts {type:"update"}, one is already waiting when the page looks, or the page's own update() check finds it). The reload applies it; see the header of sw.js.
-const SWPage=(()=>{const sw=navigator.serviceWorker;let said=0;
-const say=()=>{if(said)return;said=1;try{toast("Update ready, reload to apply",9000)}catch(e){}};
-if(sw)try{sw.addEventListener("message",e=>{if(e.data&&e.data.type==="update")say()})}catch(e){}
+const SWPage=(()=>{let sw;try{sw=navigator.serviceWorker}catch(e){} // Chrome throws SecurityError on this read when site data is blocked or in a sandboxed frame: no worker then, and this script must still load (the loop below starts it)
+let said=0,mine=0;
+const own=()=>{try{const m=/[?&]v=([0-9A-Za-z]{7})(?:&|$)/.exec(document.querySelector('script[type="module"][src*="00b-boot"]').getAttribute("src"));return m?m[1]:""}catch(e){return""}}; // this page's build stamp, from its boot script
+const say=()=>{if(said||mine)return;said=1;try{toast("Update ready, reload to apply",9000)}catch(e){}};
+// the worker names its build (full sha; the stamp is its first 7 characters): when that is the build this page already is (a returning player's worker installs after the newest page loaded), there is nothing to reload for, here or from the state signals below
+if(sw)try{sw.addEventListener("message",e=>{const d=e.data;if(d&&d.type==="update"){const o=own();mine=!!(o&&d.version&&String(d.version).slice(0,7)===o);say()}})}catch(e){}
 const tell=w=>{try{if(w)w.postMessage({type:"ready"})}catch(e){}};
 const watch=reg=>{const n=reg.installing;if(n)n.addEventListener("statechange",()=>{if(n.state==="installed"){tell(reg.waiting);if(sw.controller)say()}})};
 const look=reg=>{tell(reg.active);const w=reg.waiting;if(w){tell(w);if(sw.controller)say()}watch(reg);try{reg.addEventListener("updatefound",()=>watch(reg));reg.update().catch(()=>{})}catch(e){}}; // update(): ask for a newer sw.js now, so a game left open or a browser that skips its own check still finds a new deploy
