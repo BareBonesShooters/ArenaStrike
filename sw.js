@@ -1,7 +1,8 @@
 // Arena Strike 3D service worker (v3): offline play from a precache that never slows the first visit, and updates that wait for the player.
 //  - tools/build-site.mjs stamps VERSION with the deploy's commit and writes precache.json {version, urls} beside this file. Unstamped (a checkout served as it is, as
 //    npm run smoke does) this worker does nothing: every request goes straight to the network and no cache is touched.
-//  - index.html and connect.html: network first; if the network has not answered in 3 s, or fails, the copy in the cache is used.
+//  - index.html and connect.html: network first; if the network has not answered in 3 s, fails, or answers with an error (404, 5xx), the copy in the cache is used.
+//    index.html is only stored when it carries this worker's own ?v=<7 characters> stamp (a newer deploy's page is served but not kept).
 //  - every other same-origin GET: the cache first (a query is ignored, so css/x.css?v=abc1234 finds css/x.css), else the network. A file that is not cached is fetched
 //    like any other, so a gap in the cache is slower, never a broken page. One exception keeps builds apart: a URL stamped ?v=<7 characters> for a different build than
 //    this worker's goes to the network, so a page from a newer deploy never gets this worker's older copy of a script.
@@ -9,7 +10,7 @@
 //    low priority, a request that fails is skipped, a full disk stops the fill quietly. A later visit carries on where this one stopped.
 //  - the cache is named as3d-<VERSION>. Activating deletes every other cache that starts with as3d- (the old v2 worker's as3d-v2 included), and no cache that is not ours.
 //  - updates: a new worker never calls skipWaiting by itself. When it has installed while an older one is serving, it posts {type:"update"} to the open pages, which show
-//    "Update ready, reload to apply". The older worker applies it when the player reloads or opens the game again: its next page navigation tells the waiting worker
+//    "Update ready, reload to apply". The older worker applies it when the player reloads or opens the game again: its next page navigation, when answered fresh from the network (never from the cache), tells the waiting worker
 //    {type:"skip"}, the waiting worker calls skipWaiting, and on activate it claims the pages. Pages that stay open untouched keep the build they started with.
 //    The one exception is the first v3 over the old v2 worker (network first, no precache, nothing to keep consistent): it takes over at once.
 const VERSION = "dev"; // @build-version
@@ -77,20 +78,39 @@ async function fill() {
   }
 }
 
-// a newer worker is waiting: this navigation is the player coming back, so let it take over now
+// a newer worker is waiting: this navigation is the player coming back, so let it take over now. Only called when the page just came fresh from the network:
+// from the cache (offline, or after the 3 s wait) the page still carries this build's stamps, and a worker that takes over would refuse them (OWN) and delete this build's cache under it
 function applyWaiting() { const w = self.registration.waiting; if (w) try { w.postMessage({ type: "skip" }); } catch (err) {} }
+
+// stores a fresh page copy for offline use. index.html names this build's files (?v=<STAMP>), so a copy for another build (the network already serves the next deploy
+// while this worker is still the old one) is served but never kept: offline it would pair a newer page with this worker's older cache
+async function keep(name, key, copy) {
+  try {
+    if (name === "index.html" && !(await copy.clone().text()).includes("?v=" + STAMP)) return;
+    await (await caches.open(CACHE)).put(key, copy);
+  } catch (err) {}
+}
 
 function page(e, r, name) {
   const key = url(name);
-  let saved = Promise.resolve();
+  let saved = Promise.resolve(), fresh = false;
   const network = fetch(r).then(res => {
-    if (res.ok && res.type === "basic") saved = caches.open(CACHE).then(c => c.put(key, res.clone())).catch(() => {});
+    if (res.ok && res.type === "basic") saved = keep(name, key, res.clone());
     return res;
   });
   e.waitUntil(network.then(() => saved, () => {})); // the answer may go out from the cache first; the fresh copy still lands
+  const usable = network.then(res => (res.ok ? res : null), () => null); // an error answer (404, 5xx) or a failure is not an answer while a cached copy exists
   const late = new Promise(done => setTimeout(() => done(null), NET_WAIT));
-  const answer = Promise.race([network.catch(() => null), late]).then(res => res || found(key)).then(res => res || network);
-  if (r.mode === "navigate") e.waitUntil(answer.then(applyWaiting, applyWaiting));
+  const answer = (async () => {
+    const first = await Promise.race([usable, late]);
+    if (first) { fresh = true; return first; }
+    const old = await found(key);
+    if (old) return old;
+    const res = await network; // no copy: whatever the network says, or its failure, is the answer
+    fresh = res.ok;
+    return res;
+  })();
+  if (r.mode === "navigate") e.waitUntil(answer.then(() => { if (fresh) applyWaiting(); }, () => {}));
   return answer;
 }
 

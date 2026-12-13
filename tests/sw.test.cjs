@@ -67,6 +67,7 @@ function boot({ version = "abc1234", active = false, waiting = null, net = {}, s
   env.cached = name => [...(env.store.get(name) || new Map()).keys()].map(u => u.replace(SCOPE, "")).sort();
   return env;
 }
+const NET_INDEX = '<html><script src="js/a.js?v=abc1234"></script>net</html>', LATE_INDEX = '<html><script src="js/a.js?v=abc1234"></script>late net</html>'; // index.html as this build (abc1234) serves it
 const SITE = { "precache.json": JSON.stringify({ version: "abc1234", urls: ["css/a.css", "js/a.js", "js/b.js", "connect.html"] }), "index.html": "<html>net</html>", "arena-logo.svg": "<svg/>", "css/a.css": "a", "js/a.js": "a", "js/b.js": "b", "connect.html": "<html>c</html>" };
 
 test("unstamped (a plain checkout), the worker leaves every request and every cache alone", async () => {
@@ -186,10 +187,10 @@ test("only same-origin GET requests inside the site are handled", async () => {
 });
 
 test("index.html and connect.html: network first and the fresh copy is stored; the site root counts as index.html", async () => {
-  const env = boot({ net: SITE, stores: { "as3d-abc1234": { "index.html": "<html>cached</html>" } } });
+  const env = boot({ net: { ...SITE, "index.html": NET_INDEX }, stores: { "as3d-abc1234": { "index.html": "<html>cached</html>" } } });
   const ev = await env.fire("fetch", { request: env.request("", { mode: "navigate" }) });
-  assert.equal(await (await ev.responded).text(), "<html>net</html>");
-  assert.equal(await env.store.get("as3d-abc1234").get(ABS("index.html")).clone().text(), "<html>net</html>", "the cache now holds the fresh index.html");
+  assert.equal(await (await ev.responded).text(), NET_INDEX);
+  assert.equal(await env.store.get("as3d-abc1234").get(ABS("index.html")).clone().text(), NET_INDEX, "the cache now holds the fresh index.html");
   const ev2 = await env.fire("fetch", { request: env.request("connect.html?x=1", { mode: "navigate" }) });
   assert.equal(await (await ev2.responded).text(), "<html>c</html>");
   assert.ok(env.cached("as3d-abc1234").includes("connect.html"));
@@ -207,9 +208,9 @@ test("pages fall back to the cached copy when the network fails, or has not answ
   assert.equal(env2.timers.length, 1, "one 3 s timer is waiting");
   env2.timers[0]();
   assert.equal(await (await slowEv.responded).text(), "<html>cached</html>", "the cached copy answered once the wait was over");
-  release(basic("<html>late net</html>"));
+  release(basic(LATE_INDEX));
   await Promise.all(waits);
-  assert.equal(await env2.store.get("as3d-abc1234").get(ABS("index.html")).clone().text(), "<html>late net</html>", "and the late network copy still lands in the cache");
+  assert.equal(await env2.store.get("as3d-abc1234").get(ABS("index.html")).clone().text(), LATE_INDEX, "and the late network copy still lands in the cache");
   const bare = boot({ net: { ...SITE, "index.html": new TypeError("offline") } });
   ev = await bare.fire("fetch", { request: bare.request("index.html", { mode: "navigate" }) });
   await assert.rejects(ev.responded);
@@ -227,4 +228,77 @@ test("a page navigation while a newer worker waits tells that worker to skip; ot
   assert.deepEqual(plain(sent), [{ type: "skip" }]);
   const none = boot({ net: SITE, active: true, waiting: null });
   await assert.doesNotReject(none.fire("fetch", { request: none.request("index.html", { mode: "navigate" }) }));
+});
+
+// ---- takeover: a waiting worker is told to skip only after a fresh network page, never after a cached one ----
+async function navigate(env, name = "index.html") { const ev = await env.fire("fetch", { request: env.request(name, { mode: "navigate" }) }); let text = null, err = null; try { text = await (await ev.responded).text(); } catch (e) { err = e; } return { text, err, ev }; }
+const CACHED = "<html>cached</html>", withWaiting = (net, extra = {}) => { const sent = []; return { sent, env: boot({ net, active: true, waiting: { postMessage: m => sent.push(m) }, stores: { "as3d-abc1234": { "index.html": CACHED } }, ...extra }) }; };
+
+test("offline, a navigation answered from the cache does not tell a waiting worker to skip (its page would lose this build's files)", async () => {
+  const { sent, env } = withWaiting({ ...SITE, "index.html": new TypeError("offline") });
+  assert.equal((await navigate(env)).text, CACHED);
+  assert.deepEqual(sent, [], "no skip: the page came from the cache");
+});
+
+test("a navigation answered from the cache after the 3 s wait does not tell the waiting worker to skip either, even when the late network copy lands", async () => {
+  let release; const slow = new Promise(r => { release = r; });
+  const { sent, env } = withWaiting({ ...SITE, "index.html": () => slow });
+  const waits = [], ev = { request: env.request("index.html", { mode: "navigate" }), waitUntil: p => waits.push(Promise.resolve(p)), respondWith: p => { ev.responded = Promise.resolve(p); } };
+  env.handlers.fetch(ev);
+  env.timers[0]();
+  assert.equal(await (await ev.responded).text(), CACHED);
+  release(basic(NET_INDEX)); await Promise.all(waits);
+  assert.deepEqual(sent, []);
+});
+
+test("a network error answer (404, 500) falls back to the cached copy and does not tell the waiting worker to skip; with no copy the error answer shows", async () => {
+  for (const status of [404, 500, 503]) {
+    const { sent, env } = withWaiting({ ...SITE, "index.html": () => basic("oops", status) });
+    assert.equal((await navigate(env)).text, CACHED, "status " + status);
+    assert.deepEqual(sent, []);
+    assert.equal(await env.store.get("as3d-abc1234").get(ABS("index.html")).clone().text(), CACHED, "the error page is not stored");
+  }
+  const bare = boot({ net: { ...SITE, "index.html": () => basic("oops", 500) } });
+  const ev = await bare.fire("fetch", { request: bare.request("index.html", { mode: "navigate" }) });
+  assert.equal((await ev.responded).status, 500, "nothing cached: the network's answer is shown as it is");
+});
+
+test("online, a navigation answered fresh from the network tells the waiting worker to skip (once)", async () => {
+  const { sent, env } = withWaiting({ ...SITE, "index.html": NET_INDEX });
+  assert.equal((await navigate(env)).text, NET_INDEX);
+  assert.deepEqual(plain(sent), [{ type: "skip" }]);
+});
+
+test("the late network answer with nothing cached counts as fresh (the page really came from the network)", async () => {
+  let release; const slow = new Promise(r => { release = r; });
+  const sent = [], env = boot({ net: { ...SITE, "index.html": () => slow }, active: true, waiting: { postMessage: m => sent.push(m) } });
+  const waits = [], ev = { request: env.request("index.html", { mode: "navigate" }), waitUntil: p => waits.push(Promise.resolve(p)), respondWith: p => { ev.responded = Promise.resolve(p); } };
+  env.handlers.fetch(ev); env.timers[0](); release(basic(NET_INDEX));
+  assert.equal(await (await ev.responded).text(), NET_INDEX); await Promise.all(waits);
+  assert.deepEqual(plain(sent), [{ type: "skip" }]);
+});
+
+// ---- the cached index.html must belong to the worker that caches it ----
+test("an index.html that carries another build's stamp is served but not stored; this build's own is", async () => {
+  const NEXT = '<html><script src="js/a.js?v=def5678"></script>build B</html>';
+  const env = boot({ net: { ...SITE, "index.html": NEXT }, stores: { "as3d-abc1234": { "index.html": CACHED } } });
+  assert.equal((await navigate(env)).text, NEXT, "the player gets the page the host serves");
+  assert.equal(await env.store.get("as3d-abc1234").get(ABS("index.html")).clone().text(), CACHED, "build A's cache still holds build A's page");
+  // offline reopen: the old worker serves its own page, consistent with its own cache
+  env.net["index.html"] = new TypeError("offline");
+  assert.equal((await navigate(env)).text, CACHED);
+  // the same worker given its own stamped page stores it
+  env.net["index.html"] = NET_INDEX;
+  await navigate(env);
+  assert.equal(await env.store.get("as3d-abc1234").get(ABS("index.html")).clone().text(), NET_INDEX);
+  // no cache at all yet, and a page for another build: nothing is created for it
+  const fresh = boot({ net: { ...SITE, "index.html": NEXT } });
+  await navigate(fresh);
+  assert.equal(fresh.cached("as3d-abc1234").includes("index.html"), false);
+});
+
+test("connect.html carries no build stamp (the deploy stamps index.html only) and is stored as it is", async () => {
+  const env = boot({ net: SITE });
+  await navigate(env, "connect.html");
+  assert.ok(env.cached("as3d-abc1234").includes("connect.html"));
 });
