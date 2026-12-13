@@ -8,10 +8,12 @@ const src = (html.match(/<script>(setTimeout\(function\(\)\{if\([\s\S]*?nogl[\s\
 assert.ok(src, "found the boot watchdog script in index.html");
 
 function run({ three = false, loop = false, shown = false } = {}) {
-  const timers = [], body = [];
-  const el = () => ({ attrs: {}, style: {}, setAttribute(k, v) { this.attrs[k] = v; } });
+  const timers = [], body = [], intervals = [], cleared = [];
+  const el = () => ({ attrs: {}, style: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { body.splice(body.indexOf(this), 1); } });
   const ctx = vm.createContext({
     setTimeout: (f, ms) => timers.push([f, ms]),
+    setInterval: (f, ms) => { intervals.push([f, ms]); return intervals.length; },
+    clearInterval: n => { cleared.push(n); },
     document: { getElementById: id => (shown && id === "nogl" ? {} : body.find(e => e.id === id) || null), createElement: el, body: { appendChild: e => body.push(e) } },
   });
   ctx.window = ctx;
@@ -19,7 +21,7 @@ function run({ three = false, loop = false, shown = false } = {}) {
   if (loop) vm.runInContext("function loop(){}", ctx); // what js/11-main-loop.js declares at the top level of a classic script
   vm.runInContext(src, ctx);
   assert.equal(timers.length, 1);
-  return { delay: timers[0][1], fire: () => { timers[0][0](); return body[0]; } };
+  return { delay: timers[0][1], intervals, cleared, body, ctx, fire: () => { timers[0][0](); return body[0]; } };
 }
 
 test("the watchdog still waits 15 s, and still says the same thing", () => {
@@ -48,4 +50,25 @@ test("the engine and the last game script are both there: nothing shows", () => 
 
 test("the message is never shown twice", () => {
   assert.equal(run({ three: false, shown: true }).fire(), undefined);
+});
+
+test("a slow connection: the message removes itself once the engine and the last game script arrive, and the check stops", () => {
+  const r = run({ three: false, loop: false });
+  assert.ok(r.fire(), "the message shows at 15 s");
+  assert.equal(r.intervals.length, 1);
+  r.intervals[0][0]();
+  assert.equal(r.body.length, 1, "still missing: the message stays");
+  r.ctx.THREE = {};
+  r.intervals[0][0]();
+  assert.equal(r.body.length, 1, "the engine alone is not enough");
+  vm.runInContext("function loop(){}", r.ctx);
+  r.intervals[0][0]();
+  assert.equal(r.body.length, 0, "both arrived: the message goes away");
+  assert.equal(r.cleared.length, 1, "and the check stops");
+});
+
+test("no message, no repeating check", () => {
+  const r = run({ three: true, loop: true });
+  r.fire();
+  assert.equal(r.intervals.length, 0);
 });
