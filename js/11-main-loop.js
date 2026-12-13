@@ -85,6 +85,8 @@ function fpsCap(){const o=S.opt||{},bs=o.bsave==="on"||(o.bsave!=="off"&&Batt.lo
 // Shader warm-up. A freshly built world compiled its shaders on the first draw, which froze the title reel, the lobby and the start of a match
 // for 0.2-0.7 s on a fast Mac (seconds on weaker GPUs). After any world build we compile in parallel (KHR_parallel_shader_compile) and hold
 // frames, game time included, until the programs are ready. Capped (warm.maxMs) so a slow driver can never hang the game.
+// compileAsync is already the polling form: three.js (WebGLRenderer.compileAsync) asks each program for KHR_parallel_shader_compile's COMPLETION_STATUS every 10 ms instead of
+// reading its link status, and shader error checks are off for players (see 02-render-audio.js), so nothing here waits on the driver; without the extension programs count as ready at once.
 // compile for the target the frame really draws into: shader keys include it (Post renders into linear render targets with no tone mapping, the plain path
 // draws to the screen in sRGB), so compiling only against the screen left every Post-mode shader to compile again on first draw, mid-fight. vm: the
 // viewmodel pass can end on either, so it gets both.
@@ -106,7 +108,7 @@ const fcap=fpsCap();if(fcap&&now-lastT<1000/fcap-2)return;
 const raw=now-lastT,dt=Math.min(.05,Math.max(0,raw/1000));lastT=now;clock+=dt;fr++;
 try{
 if(Warm.busy)return;
-if(!playMarked){playMarked=1;try{performance.mark("as3d-playable")}catch(e){}} // load probe: the first frame after the shader warm-up hold, so the game is drawing and the lobby takes input
+if(!playMarked){playMarked=1;try{performance.mark("as3d-playable")}catch(e){}try{startBaking()}catch(e){}try{ArenaAccount.loadWhenIdle()}catch(e){}} // load probe: the first frame after the shader warm-up hold, so the game is drawing and the lobby takes input. Sound baking and the account backend (Supabase) start only after this
 const playing=state==="play",paused=state==="pause";
 // the lobby orbit is slow, so it renders at half rate (a third on weak settings) and leaves the GPU free for the blurred panels
 if(!playing&&!paused&&state!=="title"&&fr%(S.gfx>2?(SOFT?6:3):2)){return}

@@ -34,6 +34,15 @@ if(AC===null){try{AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC
 const n=AC.sampleRate*.4|0;NB=AC.createBuffer(1,n,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1}catch(e){AC=false}}
 if(AC&&!BKG&&AC.state==="suspended")AC.resume().catch(()=>{});return AC||null}
 const setVol=v=>{S.vol=v;if(MG)MG.gain.value=v;try{if(window.Howler)Howler.volume(v)}catch(e){}};
+// Browsers keep audio locked until a gesture, and iOS only accepts one inside touchend. unlockAudio() runs from the first pointerdown or touchend (and from every later
+// one until both contexts are running): actx() creates the live synth's context if there is none and resumes it, and Howler's context, which plays every baked sound
+// and the music, is resumed in the same call, all synchronously inside the handler. When the tab comes back to the front it resumes again (iOS suspends audio in the background).
+function resumeAudio(){try{if(AC&&!BKG&&AC.state!=="running")AC.resume().catch(()=>{})}catch(e){}try{const H=window.Howler;if(H&&H.ctx&&H.ctx.state!=="running"&&typeof H.ctx.resume==="function")H.ctx.resume().catch(()=>{})}catch(e){}}
+function unlockAudio(){try{actx()}catch(e){}resumeAudio()}
+const UNLOCK_EV=["pointerdown","touchend"];
+function onUnlockGesture(){unlockAudio();setTimeout(()=>{try{const H=window.Howler;if(AC&&AC.state==="running"&&(!H||!H.ctx||H.ctx.state==="running"))UNLOCK_EV.forEach(t=>document.removeEventListener(t,onUnlockGesture,true))}catch(e){}},400)}
+UNLOCK_EV.forEach(t=>document.addEventListener(t,onUnlockGesture,{capture:true,passive:true}));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)resumeAudio()});
 function tone(f,d,type,v,f2,dl){const a=actx();if(!a)return;const t=a.currentTime+DL+(dl||0),o=a.createOscillator(),g=a.createGain();
 o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f2||f/2),t+d);
 const A=Math.min(.003,d*.2);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(Math.max(.0009,v),t+A);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g);g.connect(OUT());o.start(t);o.stop(t+d+.03)}
@@ -134,37 +143,67 @@ else if(m==="hit"){tone(160/Math.sqrt(w),.09,"sine",.2*v,60);nz(.07,.2*v,"lowpas
 else if(m==="stick"){tone(280/Math.sqrt(w),.05,"square",.1*v,120);tone(1800*p,.3,"sine",.045*v,1700,.02);nz(.04,.14*v,"highpass",2500)}
 }catch(e){}}
 // ---------- sound library: Howler.js plays every sound; each synth voice above is rendered once (OfflineAudioContext, with a small room reverb and a limiter) and handed to it ----------
-const SB={h:{},q:[],pend:{},stat:{},busy:false,act:0,sr:32000,nz:null,on:typeof Howl==="function"&&typeof OfflineAudioContext==="function"};
-function wavOf(buf,loop){ // mono AudioBuffer -> 16-bit WAV blob URL
+// <sliced-work>
+// Baking must never hold the main thread: a long job is a generator, run a few steps at a time (at most SLICE_MS of work), then the event loop gets its turn.
+const SLICE_MS=8;
+const yieldNow=()=>typeof scheduler==="object"&&scheduler&&typeof scheduler.yield==="function"?scheduler.yield():new Promise(r=>setTimeout(r,0));
+// slicedRun(gen,{budget,enter,leave,yieldFn}): resolves when gen is spent. enter()/leave() wrap every slice (leave also runs if a step throws). A step is never
+// split, so a slice can end at most one step past the budget; the last slice is the one in which the generator turns out to be finished.
+async function slicedRun(gen,o){o=o||{};const budget=o.budget==null?SLICE_MS:o.budget,pause=o.yieldFn||yieldNow;
+for(;;){const t0=performance.now();let done=false;if(o.enter)o.enter();
+try{do{if(gen.next().done){done=true;break}}while(performance.now()-t0<budget)}finally{if(o.leave)o.leave()}
+if(done)return;await pause()}}
+// chunked(n,size,fn): fn(from,to) over 0..n in chunks, giving the event loop back whenever a slice of work is used up
+async function chunked(n,size,fn){let t0=performance.now();for(let i=0;i<n;i+=size){fn(i,Math.min(n,i+size));if(performance.now()-t0>=SLICE_MS){await yieldNow();t0=performance.now()}}}
+// </sliced-work>
+// SB.hold: nothing is baked until the game is playable (startBaking), so no bake competes with start-up. SB.work: ms of synchronous baking work since the last pause.
+const SB={h:{},q:[],pend:{},stat:{},busy:false,act:0,sr:32000,nz:null,work:0,hold:true,on:typeof Howl==="function"&&typeof OfflineAudioContext==="function"};
+async function wavOf(buf,loop){ // mono AudioBuffer -> 16-bit WAV blob URL, written in slices
 const d=buf.getChannelData(0);let n=d.length;if(!loop){while(n>64&&Math.abs(d[n-1])<.0006)n--;n=Math.min(d.length,n+256)}
 const v=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
 w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
-for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,d[i]));v.setInt16(44+i*2,s<0?s*32768:s*32767,true)}
+await chunked(n,8192,(i,e)=>{for(;i<e;i++){const s=Math.max(-1,Math.min(1,d[i]));v.setInt16(44+i*2,s<0?s*32768:s*32767,true)}});
 return URL.createObjectURL(new Blob([v],{type:"audio/wav"}))}
 function irBuf(oc){const sr=oc.sampleRate,n=sr*.45|0,b=oc.createBuffer(1,n,sr),d=b.getChannelData(0);let lp=0;
 for(let i=0;i<n;i++){const x=(Math.random()*2-1)*Math.pow(1-i/n,3);lp+=(x-lp)*(.5-.35*i/n);d[i]=lp}return b}
-function bake(key,dur,fn,o){ // run a synth voice against an offline context, then give the result to Howler
-o=o||{};return new Promise(res=>{try{
-const sr=SB.sr,oc=new OfflineAudioContext(1,Math.ceil(sr*dur),sr),m=oc.createGain(),cp=oc.createDynamicsCompressor();
+function bake(key,dur,fn,o){ // run a synth voice against an offline context, then give the result to Howler. Resolves true when a voice was made.
+o=o||{};return(async()=>{try{
+const w0=performance.now(),sr=SB.sr,oc=new OfflineAudioContext(1,Math.ceil(sr*dur),sr),m=oc.createGain(),cp=oc.createDynamicsCompressor();
 cp.threshold.value=-14;cp.knee.value=10;cp.ratio.value=6;cp.attack.value=.002;cp.release.value=.12;m.connect(cp);
 if(o.wet){const cv=oc.createConvolver(),wg=oc.createGain();cv.buffer=irBuf(oc);wg.gain.value=o.wet;m.connect(cv);cv.connect(wg);wg.connect(cp)}
 const pg=oc.createGain(),ws=oc.createWaveShaper(),cv2=new Float32Array(4096);for(let i=0;i<4096;i++)cv2[i]=Math.tanh((i/2047.5-1)*2)/Math.tanh(2);ws.curve=cv2;
 m.gain.value=o.loop?1:3;pg.gain.value=o.loop?1:.8;cp.connect(pg);pg.connect(ws);ws.connect(oc.destination); // pre-gain into the compressor, make-up gain, then a soft clipper: quiet detail stays, loud shots round off instead of clipping
 if(!SB.nz){SB.nz=new Float32Array(sr*.4|0);for(let i=0;i<SB.nz.length;i++)SB.nz[i]=Math.random()*2-1}
 const nb=oc.createBuffer(1,SB.nz.length,sr);nb.getChannelData(0).set(SB.nz);
-const a0=AC,m0=MG,n0=NB;AC=oc;MG=m;NB=nb;BKG=true;DL=0;
-try{fn()}finally{AC=a0;MG=m0;NB=n0;BKG=false;DL=0}
-oc.startRendering().then(b=>{const d=b.getChannelData(0);let pk=0,sq=0;for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>pk)pk=a;sq+=d[i]*d[i]}
+// the synth helpers write into the globals AC/MG/NB, so they point at this offline graph only while a slice of the voice runs and at the live context in between
+let live=null;const enter=()=>{live=[AC,MG,NB];AC=oc;MG=m;NB=nb;BKG=true;DL=0},leave=()=>{[AC,MG,NB]=live;BKG=false;DL=0};
+let gen=null;enter();try{const r=fn();if(r&&typeof r.next==="function")gen=r}finally{leave()} // a plain voice is built right here; a generator (songMix) is driven in slices below
+SB.work+=performance.now()-w0;
+if(gen)await slicedRun(gen,{enter,leave});
+const b=await oc.startRendering(),d=b.getChannelData(0);let pk=0,sq=0;
+await chunked(d.length,32768,(i,e)=>{for(;i<e;i++){const a=Math.abs(d[i]);if(a>pk)pk=a;sq+=d[i]*d[i]}});
 SB.stat[key]=[+pk.toFixed(3),+Math.sqrt(sq/d.length).toFixed(4),+(d.length/sr).toFixed(2)];
-if(pk<.0005){res(false);return}
-const url=wavOf(b,o.loop),x={ok:false};x.h=new Howl({src:[url],format:["wav"],loop:!!o.loop,onload(){x.ok=true;try{URL.revokeObjectURL(url)}catch(e){}if(key[0]==="m")Mus.go()},onloaderror(){x.ok=false}});
-SB.h[key]=x;res(true)}).catch(()=>res(false))
-}catch(e){res(false)}})}
-function bq(key,dur,fn,o,front){if(!SB.on||SB.h[key]||SB.pend[key])return;SB.pend[key]=1;const j=[key,dur,fn,o,front||/^[sm]:/.test(key)];front?SB.q.unshift(j):SB.q.push(j);if(!SB.busy)pump()}
-function pump(){SB.busy=true;if(!SB.q.length){SB.busy=false;return}
+if(pk<.0005)return false;
+const url=await wavOf(b,o.loop),w1=performance.now(),x={ok:false};x.h=new Howl({src:[url],format:["wav"],loop:!!o.loop,onload(){x.ok=true;try{URL.revokeObjectURL(url)}catch(e){}if(key[0]==="m")Mus.go()},onloaderror(){x.ok=false}});
+SB.h[key]=x;SB.work+=performance.now()-w1;return true
+}catch(e){return false}})()}
+// front: true = head of the queue, run back to back; "now" = in line, back to back; "soon" = in line, one job per idle gap, but still wanted mid-match; otherwise one job per idle gap
+function bq(key,dur,fn,o,front){if(!SB.on||SB.h[key]||SB.pend[key])return;SB.pend[key]=1;const j=[key,dur,fn,o,!!front||/^[sm]:/.test(key),front===true||front==="now"];front===true?SB.q.unshift(j):SB.q.push(j);if(!SB.busy)pump()}
+function startBaking(){if(!SB.hold)return;SB.hold=false;if(!SB.busy&&SB.q.length)pump()} // js/11-main-loop.js calls this on the as3d-playable frame
+function pump(){if(SB.hold)return;SB.busy=true;bakeNext()}
+const idleTick=()=>new Promise(r=>window.requestIdleCallback?requestIdleCallback(()=>r(),{timeout:320}):setTimeout(r,40));
+// One job after another. The first jobs (menu sounds, the lobby tune, the equipped gun and knife) run back to back until a slice of work (SLICE_MS) is used up, then
+// the event loop gets a turn; every other job waits for an idle gap, so the title reel keeps its frames. A music loop leaves the page alone a moment longer: it is a big
+// hand-off to the decoder.
+async function bakeNext(){for(;;){
+if(!SB.q.length){SB.busy=false;return}
 // mid-match only bake what is needed now (UI/effect sounds, music, guns being fired); the full gun and knife catalogue waits for the menus, so it never eats frame time in a fight
-let i=0;if(document.body.classList.contains("playing")){i=SB.q.findIndex(q=>q[4]);if(i<0){setTimeout(pump,1000);return}}const j=SB.q.splice(i,1)[0];
-bake(j[0],j[1],j[2],j[3]).then(()=>{const ms=j[0][0]==="m"?120:20;if(window.requestIdleCallback)requestIdleCallback(pump,{timeout:ms+300});else setTimeout(pump,ms)})} // bake in idle gaps, not mid-frame, so the title reel stays smooth
+let i=0;if(document.body.classList.contains("playing")){i=SB.q.findIndex(q=>q[4]);if(i<0){setTimeout(bakeNext,1000);return}}
+const j=SB.q.splice(i,1)[0];
+try{await bake(j[0],j[1],j[2],j[3])}catch(e){}
+if(j[0][0]==="m"){await new Promise(r=>setTimeout(r,120));SB.work=0}
+else if(!j[5]){await idleTick();SB.work=0}
+else if(SB.work>=SLICE_MS){SB.work=0;await yieldNow()}}}
 function bplay(keys,v,rate){ // play one of the baked variants; false = not ready, caller falls back to the live synth
 if(!SB.on)return false;let c=[];for(const k of keys){const x=SB.h[k];if(x&&x.ok)c.push(x)}if(!c.length)return false;
 if(SB.act>40)return true;const x=c[(Math.random()*c.length)|0],id=x.h.play();x.h.volume(Math.max(0,Math.min(1,v)),id);if(PANV)try{x.h.stereo(PANV,id)}catch(e){}x.h.rate(Math.max(.5,Math.min(2.5,rate||1)),id);
@@ -326,7 +365,7 @@ march:{k:"x.......x.......",s:"x.x.x.x.x.x.x.x.",h:"",kk:"punch",sk:"tight",bass
 techno:{k:"x...x...x...x...",s:"",c:"........x.......",h:"..o...o...o...o.",kk:"punch",bass:"off8",pad:"none",arp:"pl",lead:"pl",duck:1},
 cine:{k:"x.......x.x.....",s:"........x.......",h:"",tp:[0,8],kk:"metal",bass:"power",pad:"str",lead:"brass",hit:1,cr:1}};
 const ONE=s=>{const o=[];for(let i=0;i<s.length;i++)if(s[i]!==".")o.push([i,s[i]]);return o};
-function songMix(d,bat){
+function* songMix(d,bat){ // a generator: bake() runs it in slices of at most SLICE_MS (there is a step boundary between the sections of every bar)
 const a=actx(),T0=a.currentTime+DL,bpm=bat?d.bb:d.bl,bt=60/bpm,s16=bt/4,bar=bt*4,BARS=bat?16:8,SC=SCL[d.sc]||SCL.min,rn=prng(hashS(d.n)+(bat?11:5)),S=SGS[d.st]||SGS.synthwave,g=d.g||1,sw=S.sw||0,P=d.prog,P2=d.p2||P;
 const hz=(k,o)=>d.root*Math.pow(2,(SC[((k%7)+7)%7]+12*Math.floor(k/7))/12)*Math.pow(2,o||0);
 // echo bus shared by the lead voices
@@ -367,14 +406,18 @@ else ev(f,t,Math.max(len,.4),v*1.3)};
 const kS=ONE(S.k||""),sS=ONE(S.s||""),cS=ONE(S.c||""),hS=ONE(S.h||"");
 for(let b=0;b<BARS;b++){
 const t0=b*bar,kk=((b<BARS/2||!bat)?P:P2)[b%P.length]%7,chorus=bat&&b>=8,ch=[kk,kk+2,kk+4].concat(S.sev?[kk+6]:[]),hv=bat?1:.55,pv=(bat?.012:.02)*g;
+yield;
 // pad
 if(S.pad==="saw")ch.forEach((c,i)=>{vc(hz(c,2),t0,bar+.1,pv*1.6,{w:"sawtooth",c:1100,c2:2000,at:.4,rl:.4,det:i*7-7,duck:S.duck});vc(hz(c,2),t0,bar+.1,pv*1.2,{w:"sawtooth",c:900,at:.4,rl:.4,det:i*7+8,duck:S.duck})});
 else if(S.pad==="str")ch.forEach((c,i)=>{for(const dt of[-10,0,10])vc(hz(c,2),t0,bar+.05,pv*.9,{w:"sawtooth",c:1700,at:.55,rl:.5,det:dt+i,vib:6})});
 else if(S.pad==="sine")ch.forEach((c,i)=>note(hz(c,2),t0,bar,pv*1.4,"sine",.5,i*4-4));
+yield;
 // chord hits
 if(S.cp&&S.ch)S.cp.forEach(i=>{const tt=t0+i*s16+(i%2&&sw?sw*s16:0);ch.forEach((c,n)=>{const f=hz(c,2);if(S.ch==="ep")ev(f,tt,bt*1.4,.05*g*hv);else if(S.ch==="stab")vc(f,tt,s16*2.2,.034*g,{w:"square",c:1800,c2:600,at:.004,rl:.05,dec:s16*2,sus:.2});else if(S.ch==="chop")vc(f,tt,s16*1.3,.032*g,{w:"square",c:2200,c2:700,at:.003,rl:.03});else vc(f/(n?1:2),tt,s16*3.4,.04*g,{w:"sawtooth",c:1700,at:.004,rl:.06,q:1.5})})});
+yield;
 // metal chugs
 if(S.chug&&bat)ONE(S.k).forEach(([i])=>{const tt=t0+i*s16;vc(hz(kk,1),tt,s16*.85,.07*g,{w:"sawtooth",c:1300,at:.003,rl:.02});vc(hz(kk+4,1),tt,s16*.85,.05*g,{w:"sawtooth",c:1300,at:.003,rl:.02})});
+yield;
 // bass
 const bv=(bat?1:.75)*g,r=hz(kk,0),r2=hz(kk,1);
 if(S.bass==="root"){note(r,t0,bar-.08,.12*bv,"sine",.03);note(r2,t0,bar-.1,.035*bv,"triangle",.05)}
@@ -386,6 +429,7 @@ else if(S.bass==="808")[0,6,10].forEach(i=>{const tt=t0+i*s16;tone(r,bt*1.2,"sin
 else if(S.bass==="reese"){for(const dt of[-14,0,14])vc(r2,t0,bar-.04,.07*bv,{w:"sawtooth",c:360,c2:950,at:.02,det:dt,q:3});note(r,t0,bar-.04,.1*bv,"sine",.02)}
 else if(S.bass==="funk")[0,3,6,8,10,13].forEach(i=>vc(i===6||i===13?r2:r,t0+i*s16,s16*1.5,.11*bv,{w:"square",c:950,c2:340,at:.003,rl:.03}));
 else if(S.bass==="power")for(let i=0;i<(bat?8:4);i++){const tt=t0+i*(bat?bt/2:bt),dd=bat?bt*.45:bt*.9;vc(r*2,tt,dd,.08*bv,{w:"sawtooth",c:1500,at:.004,rl:.04});vc(hz(kk+4,1),tt,dd,.05*bv,{w:"sawtooth",c:1500,at:.004,rl:.04});note(r,tt,dd,.07*bv,"sine",.004)}
+yield;
 // drums: the full kit in a match, a quiet backbone at home
 if(!S.nd||bat){
 if(bat||S.hd){kS.forEach(([i])=>{if(bat||i%8===0)kick(t0+i*s16,bat?1:.5)});
@@ -396,10 +440,13 @@ if(bat&&S.roll&&b%2===1)for(let q=12;q<16;q++)hat(t0+q*s16+s16/2,.6,0);
 if(bat&&b%4===3){for(let q=12;q<16;q++){if(S.s||S.c)snare(t0+q*s16,.5+.1*(q-12))}}
 if(bat&&(b===8||b===0)&&!S.nd)nz(.38,.09,"highpass",5000,t0,2500);
 if(bat&&S.hit&&b%4===0){vc(hz(kk,1),t0,bt*1.5,.07*g,{w:"sawtooth",c:1500,at:.01,rl:.3});vc(hz(kk+4,1),t0,bt*1.5,.05*g,{w:"sawtooth",c:1500,at:.01,rl:.3});tone(70,.7,"sine",.3,40,t0)}}
+yield;
 // arpeggio
 if(S.arp&&(bat||b%2===0)){const tn=[kk,kk+2,kk+4,kk+7],seq=[0,1,2,3,2,1],av=(bat?.03:.018)*g;for(let i=0;i<16;i++){const f=hz(tn[seq[i%6]],2),tt=t0+i*s16+(i%2&&sw?sw*s16:0);if(S.arp==="sq")note(f,tt,s16*.85,av*.9,"square",.004);else if(S.arp==="bell")bell(f,tt,.35,av*1.2);else vc(f,tt,s16*1.6,av*1.4,{w:"sawtooth",c:2400,c2:600,at:.003,rl:.04,dec:s16*1.4,sus:.2,echo:.3})}}
+yield;
 // lead melody
 if(S.lead&&(bat||b%4>=2)){const m=mel(b),lo=chorus?5:0,sc=bat?1:.7;m.rh.forEach((st,i)=>{let a2=kk+m.cn[i]+lo;while(a2>11)a2-=7;while(a2<0)a2+=7;const nx=i+1<m.rh.length?m.rh[i+1]:16,len=Math.max(.1,(nx-st)*s16*(bat?.92:1.5));leadPlay(hz(a2,2),t0+st*s16+(st%2&&sw?sw*s16:0),len,(chorus?.04:.032)*g*sc)})}
+yield;
 // ambient shimmer
 if(S.vinyl&&b%2===0)for(let q=0;q<10;q++)nz(.012,.012,"highpass",3000+rn()*3000,rn()*bar*2+t0)}}
 // bake settings per disc: 8 bars at the disc's tempo
@@ -416,9 +463,9 @@ guard(){if(!SB.on||this.busy)return;const cur=this.pl;this.killOthers(cur&&cur.h
 const pl=document.body.classList.contains("playing");if(pl&&!["battle","boss","corrupt"].includes(this.want))this.set("battle");else if(!pl&&(view==="lobby"||view==="pg")&&this.want!=="lobby")this.set("lobby");else this.go()},
 killOthers(keep){for(const k in SB.h){if(k.slice(0,2)!=="m:")continue;const x=SB.h[k];if(x&&x.h&&x.h!==keep){try{x.h.stop()}catch(e){}}}},
 resolve(n){if(this.prev)return this.prev.id+":"+this.prev.kind;if(n==="boss"||n==="corrupt")return n;const d=I(S[n==="lobby"?"mh":"mm"]);return d&&d.id!=="u0"?d.id+":"+n:n},
-ensure(key){const kk="m:"+key;if(SB.h[kk]||SB.pend[kk]||!SB.on)return;const p=key.split(":");
-if(p.length===1){const s=STDM[key];if(s)bq(kk,s[0],s[1],{wet:s[2],loop:1},true)}
-else{const d=I(p[0]),bat=p[1]==="battle";if(d)bq(kk,discDur(d,bat),()=>songMix(d,bat),{wet:bat?.1:.18,loop:1},true)}},
+ensure(key,how){const kk="m:"+key;if(SB.h[kk]||SB.pend[kk]||!SB.on)return;const p=key.split(":"),at=how===undefined?true:how; // at: true = bake it next (wanted now), "soon" = in line
+if(p.length===1){const s=STDM[key];if(s)bq(kk,s[0],s[1],{wet:s[2],loop:1},at)}
+else{const d=I(p[0]),bat=p[1]==="battle";if(d)bq(kk,discDur(d,bat),()=>songMix(d,bat),{wet:bat?.1:.18,loop:1},at)}},
 vol(key){const kd=key.split(":").pop(),st=SB.stat["m:"+key],k=st&&st[1]>.002?clamp(RT[kd]/st[1],.2,2.4):1;return S.mvol*MB[kd]*k},
 go(){if(!SB.on||this.busy)return;const key=this.resolve(this.want),on=key&&S.mvol>0,p=this.pl;
 if(p&&(!on||p.n!==key)){ // fade the old song out completely, only then may the next one start
@@ -438,13 +485,24 @@ function musRoute(h,id){try{const s=h._soundById(id),n=s&&s._node,f=musF();if(!n
 let hbT=0,ksN=0,ksT=0,hvT=0,hvL=null;
 function lowHp(){const n=performance.now();if(n>hbT){hbT=n+420+P.hp*20;snd("beat",.9)}}
 function streakSnd(){const n=performance.now();ksN=n-ksT<4000?ksN+1:1;ksT=n;if(ksN>=2)setTimeout(()=>snd("mk"+Math.min(ksN,5)),120)}
-function primeSnd(){ // queue everything, most useful first: UI and combat sounds, the equipped gun and knife, then the rest, then the music
-if(!SB.on)return;const fx={ui:[.25],hover:[.15],tab:[.2],pick:[.4],win:[.9],lose:[1],dth:[1.7],kill:[.5],head:[.5],hit:[.3],hurt:[.4],sh:[.5],rl:[.6],jump:[.3],djump:[.3],land:[.3],step:[.15],tick:[.15],go:[.45],emote:[.35],chest:[.9],lvl:[.9],quest:[.9],coin:[.6],pour:[.7],beat:[.4],boom:[.9],slam:[.7],roar:[1.1],growl:[.6],horn:[.9],clear:[1],err:[.4],equip:[.4],swap:[.35],whoosh:[.4],open:[.35],shut:[.3],ammo:[.35],heal:[.45],spd:[.45],spawn:[.7],rico:[.35],shell:[.3],mk2:[.4],mk3:[.5],mk4:[.6],mk5:[.7],rev0:[.7],rev1:[.8],rev2:[1],rev3:[1.2],rev4:[1.5],rev5:[1.8]};
-for(const k in SND){const d=SDUR[k]||(fx[k]?fx[k][0]:.7);bq("s:"+k,d,()=>SND[k](1,1),{wet:/^(ui|hover|tab|step|tick|jump|djump|land)$/.test(k)?0:.12})}
-try{gunBake(I(eq().g)||G[0],true);knBake(curKn(),true)}catch(e){}
-setTimeout(()=>{try{G.forEach(g=>gunBake(g));KN.forEach(k=>knBake(k))}catch(e){}},3500);
-bq("m:lobby",60/84*32,musLobby,{wet:.15,loop:1});bq("m:battle",60/126*16,musBattle,{wet:.1,loop:1});
-setTimeout(()=>{try{Mus.ensure(Mus.resolve("lobby"));Mus.ensure(Mus.resolve("battle"));Mus.ensure("boss");Mus.ensure("corrupt")}catch(e){}},2500)}
+// primeSnd: queue the sounds, most useful first, in this order: the menu sounds and the lobby tune, the equipped gun and knife (these run back to back), the current mode's
+// own sounds and the battle tune, then the rest of the sound table (these wait for idle gaps). The whole gun and knife catalogue and the boss tunes come a few seconds later (a gun nobody has fired yet is
+// baked the first time it is used, and plays from the live synth until then). Nothing is baked until startBaking(): js/11-main-loop.js calls it on the playable frame.
+const UISND=["ui","hover","tab","pick","err","equip","swap","open","shut","clear","coin","chest","lvl","quest","go"];
+const COMBATSND=["kill","head","hit","hurt","step","tick","jump","djump","land","ammo","rico","shell","whoosh","heal","spd","spawn","beat","dth","win","lose","emote"];
+const MODESND={waves:["roar","growl","horn","boom","slam"]};
+function primeSnd(){
+if(!SB.on)return;
+const fx={ui:[.25],hover:[.15],tab:[.2],pick:[.4],win:[.9],lose:[1],dth:[1.7],kill:[.5],head:[.5],hit:[.3],hurt:[.4],sh:[.5],rl:[.6],jump:[.3],djump:[.3],land:[.3],step:[.15],tick:[.15],go:[.45],emote:[.35],chest:[.9],lvl:[.9],quest:[.9],coin:[.6],pour:[.7],beat:[.4],boom:[.9],slam:[.7],roar:[1.1],growl:[.6],horn:[.9],clear:[1],err:[.4],equip:[.4],swap:[.35],whoosh:[.4],open:[.35],shut:[.3],ammo:[.35],heal:[.45],spd:[.45],spawn:[.7],rico:[.35],shell:[.3],mk2:[.4],mk3:[.5],mk4:[.6],mk5:[.7],rev0:[.7],rev1:[.8],rev2:[1],rev3:[1.2],rev4:[1.5],rev5:[1.8]};
+const queued=new Set(),sfx=(k,at)=>{if(queued.has(k)||!SND[k])return;queued.add(k);bq("s:"+k,SDUR[k]||(fx[k]?fx[k][0]:.7),()=>SND[k](1,1),{wet:/^(ui|hover|tab|step|tick|jump|djump|land)$/.test(k)?0:.12},at)};
+UISND.forEach(k=>sfx(k,"now"));
+bq("m:lobby",60/84*32,musLobby,{wet:.15,loop:1},"now");try{Mus.ensure(Mus.resolve("lobby"),"now")}catch(e){}
+try{gunBake(I(eq().g)||G[0],"now");knBake(curKn(),"now")}catch(e){}
+COMBATSND.concat(MODESND[typeof mode==="string"?mode:""]||[]).forEach(k=>sfx(k,"soon"));
+bq("m:battle",60/126*16,musBattle,{wet:.1,loop:1},"soon");try{Mus.ensure(Mus.resolve("battle"),"soon")}catch(e){}
+for(const k in SND)sfx(k,"soon");
+setTimeout(()=>{try{G.forEach(g=>gunBake(g));KN.forEach(k=>knBake(k));Mus.ensure("boss",false);Mus.ensure("corrupt",false)}catch(e){}},3500);
+setTimeout(startBaking,8000)} // safety net: the playable frame normally starts the baking long before this
 document.addEventListener("pointerover",e=>{const t=e.target.closest&&e.target.closest("button,.mode,.slot,.th,.puc,[data-a]");if(!t||t===hvL)return;hvL=t;const n=performance.now();if(n-hvT<70||(view===""&&!menuOpen))return;hvT=n;snd("hover",.85)},true);
 let rangeK=-1; // the knife being inspected in the shooting range (-1 = the equipped one)
 const curKn=()=>mode==="range"&&rangeK>=0&&KN[rangeK]?KN[rangeK]:I(eq().k)||KN[0];

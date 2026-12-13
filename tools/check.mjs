@@ -4,6 +4,7 @@
 //  2. node --test tests/               5. lines added since HEAD: no console.log, no unguarded localStorage, no debugger
 //  3. line endings match tools/eol.json, no mixed files
 //  6. index.html, connect.html, css and js name no outside host except those in tools/lib/allowed-hosts.json (one host to play)
+//  7. every data-src script in index.html has a matching <link rel="preload" as="script"> (and no preload link points at a script that is not loaded)
 // Prints one line per failure and exits 1, or "check: all passed".
 import fs from "node:fs";
 import path from "node:path";
@@ -50,9 +51,12 @@ if (!im) fails.push("index   index.html has no import map for three");
 else for (const [k, v] of Object.entries(JSON.parse(im[1]).imports || {})) if (!fs.existsSync(v.replace(/^\.\//, ""))) fails.push(`index   import map entry ${k} points at ${v}, which does not exist`);
 // files that are in the repo but deliberately not loaded yet (Oren's sign-in entry screen is unfinished; it is not loaded on his branch either)
 const UNWIRED = new Set(["js/10b-entry.js"]);
+// files a script fetches at run time, after the game is playable (loadAccountsBackend in js/10a-accounts.js), so index.html does not list them
+const ON_DEMAND = { "js/supabase-config.js": "js/10a-accounts.js" };
 for (const f of list("js").filter(f => f.endsWith(".js"))) {
   const n = tags.filter(t => t === f).length;
-  if (n === 0 && !UNWIRED.has(f)) fails.push(`index   ${f} is not loaded by index.html`);
+  if (n === 0 && ON_DEMAND[f]) { if (!fs.readFileSync(ON_DEMAND[f], "utf8").includes(path.basename(f))) fails.push(`index   ${f} is meant to be loaded on demand by ${ON_DEMAND[f]}, which never names it`); }
+  else if (n === 0 && !UNWIRED.has(f)) fails.push(`index   ${f} is not loaded by index.html`);
   if (n > 1) fails.push(`index   ${f} is loaded ${n} times`);
 }
 for (const t of tags) if (!fs.existsSync(t)) fails.push(`index   index.html loads ${t}, which does not exist`);
@@ -79,6 +83,10 @@ for (const line of diff.split("\n")) {
 const { scanOutsideHosts } = createRequire(import.meta.url)("./lib/outside-hosts.cjs");
 for (const o of scanOutsideHosts(ROOT)) fails.push(`host    ${o.file}:${o.line} names ${o.host}, which is not in tools/lib/allowed-hosts.json (the game must not need outside hosts to play)`);
 
+// 7. preload links: js/00b-boot.js injects the data-src scripts late, so each needs a preload link with the same URL (tools/lib/preload-links.cjs)
+const { preloadProblems } = createRequire(import.meta.url)("./lib/preload-links.cjs");
+for (const p of preloadProblems(html)) fails.push(`preload index.html: ${p}`);
+
 const secs = ((Date.now() - t0) / 1000).toFixed(1);
 if (fails.length) { console.log(`check: ${fails.length} problem(s) in ${secs}s`); for (const f of fails) console.log("  " + f); process.exit(1); }
-console.log(`check: all passed (${jsFiles.length} files, tests, line endings, script tags, added lines, outside hosts) in ${secs}s`);
+console.log(`check: all passed (${jsFiles.length} files, tests, line endings, script tags, added lines, outside hosts, preload links) in ${secs}s`);
