@@ -52,11 +52,11 @@
 
 ### Task 2: One host to play (F1)
 
-**Files:** Create `css/fonts.css`, `css/fonts/outfit-latin.woff2` (+ licence file), `js/vendor/howler-2.2.4.min.js`, `js/vendor/peerjs-1.5.4.min.js`, `tests/no-outside-hosts.test.cjs`. Modify `index.html`, `js/09-party-online.js` (the `needPeer` SRC line), `tools/check.mjs`.
+**Files:** Create `css/fonts.css`, `css/fonts/outfit-latin.woff2` (+ licence file), `js/vendor/howler-2.2.4.min.js`, `js/vendor/peerjs-1.5.4.min.js`, `tools/lib/allowed-hosts.json` (the allowlist, also used by Task 7's test), `tests/no-outside-hosts.test.cjs`. Modify `index.html`, `js/09-party-online.js` (the `needPeer` SRC line), `connect.html` and any css that names an outside host, `tools/check.mjs`.
 
 **Interfaces:** Produces a check that fails when `index.html`, `css/*.css` or `js/*.js` (excluding `js/vendor/`) contain an `https://` host outside `barebonesshooters.github.io`, `github.com`, `www.w3.org`, and the Supabase and PeerJS hosts listed in an allowlist constant inside the test.
 
-- [ ] **Step 1: Write `tests/no-outside-hosts.test.cjs`** with the allowlist above; run; expect FAIL listing `fonts.googleapis.com`, `fonts.gstatic.com`, `cdnjs.cloudflare.com`.
+- [ ] **Step 1: Write `tests/no-outside-hosts.test.cjs`** reading `tools/lib/allowed-hosts.json` (the allowlist above); run; expect FAIL listing `fonts.googleapis.com`, `fonts.gstatic.com`, `cdnjs.cloudflare.com`.
 - [ ] **Step 2: Download** Howler 2.2.4 and PeerJS 1.5.4 from the exact URLs the site uses today and verify them against the SRI hashes already in `index.html` and `js/09-party-online.js`; download Outfit (weights 400-800, latin subset) from Google Fonts as WOFF2 with its OFL licence. Report the three sources and sizes in the commit message.
 - [ ] **Step 3: Rewire** `index.html` (remove Google Fonts links and `preconnect`s, load Howler from `js/vendor/`), add `css/fonts.css` with `@font-face ... font-display:swap`, point `needPeer` at the local file.
 - [ ] **Step 4: Run the test; expect PASS.** Run `npm run load` (profile `desktop`); expect `hosts` to contain only the local host.
@@ -78,7 +78,7 @@
 
 ### Task 4: Precache, offline play and safe updates (F3)
 
-**Files:** Create `tools/build-site.mjs`, `site.config.json`, `tests/build-site.test.cjs`. Modify `sw.js`, `.github/workflows/deploy-pages.yml`, `js/11-main-loop.js` (update toast), `index.html` (service-worker registration).
+**Files:** Create `tools/build-site.mjs`, `site.config.json`, `tests/build-site.test.cjs`. Modify `tools/loadprobe.mjs` (new flags), `sw.js`, `.github/workflows/deploy-pages.yml`, `js/11-main-loop.js` (update toast), `index.html` (service-worker registration).
 
 **Interfaces:** Produces `buildSite({src, out, sha, minify=false}) -> {files:string[], version:string}` writing `out/precache.json` = `{version, urls:string[]}` (relative URLs, every `css/`, `js/`, `vendor/`, `icons/` file plus `connect.html` and `site.webmanifest`; never `index.html` or `precache.json`). `sw.js` v3 consumes `precache.json`.
 
@@ -91,7 +91,7 @@
 
 ### Task 5: Deploy-time minify and gated deploy (F4)
 
-**Files:** Modify `tools/build-site.mjs`, `package.json` (devDependency `esbuild`), `tools/smoke.mjs` (`--dir`), `.github/workflows/deploy-pages.yml`, `tests/build-site.test.cjs`.
+**Files:** Modify `tools/build-site.mjs` (top-level `js/*.js` and css only, never `js/vendor/`), `package.json` (devDependency `esbuild`), `tools/smoke.mjs` (`--dir`), `.github/workflows/deploy-pages.yml`, `tests/build-site.test.cjs`.
 
 **Interfaces:** `buildSite({..., minify:true})` minifies each `js/*.js` with esbuild `transform({minifyWhitespace:true, minifySyntax:true, minifyIdentifiers:false})` and each css file with `loader:"css", minify:true`; `smoke --dir <folder>` runs against a built folder.
 
@@ -103,7 +103,7 @@
 
 ### Task 6: Cooler, smoother frames (F5)
 
-**Files:** Create `js/00c-perf-policy.js`, `tests/perf-policy.test.cjs`. Modify `index.html` (script tag after `00b`), `js/11-main-loop.js` (`fpsCap`, render scale, shadow cadence, loop skip, context loss), `js/10-ui-pages.js` (settings select near line 751 and handler near 1071), `js/10-ui-pages.js` `goPage`/`goLobby` (toggle `body.pg-open`).
+**Files:** Create `js/00c-perf-policy.js`, `tests/perf-policy.test.cjs`. Modify `index.html` (script tag after `00b`, plus its own preload link), `js/11-main-loop.js` (`fpsCap`, render scale, shadow cadence, loop skip, context loss), `js/10-ui-pages.js` (settings select near line 751 and handler near 1071), `js/10-ui-pages.js` `goPage`/`goLobby` (toggle `body.pg-open`).
 
 **Interfaces:** Produces `PerfPolicy.fpsCap({opt, battLow, touch, tierName}) -> number` (0 means no cap), `PerfPolicy.scaleFloor({touch}) -> number`, `PerfPolicy.shadowEvery({tierName, touch}) -> number`.
 
@@ -115,7 +115,7 @@
 
 ### Task 7: Connection check, school-IT page and crawler hygiene (F6)
 
-**Files:** Create `js/10c-connection-check.js`, `about.html`, `privacy.html`, `contact.html`, `tests/site-pages.test.cjs`. Modify `connect.html`, `index.html` (JSON-LD, meta), `tools/build-site.mjs` (substitute `{{SITE_URL}}`, `{{ISSUES_URL}}`; copy the new pages only when `site.config.json.publicPages` is true), `js/10-ui-pages.js` (Help button).
+**Files:** Create `js/10c-connection-check.js`, `about.html`, `privacy.html`, `contact.html`, `tests/site-pages.test.cjs`. Modify `connect.html`, `index.html` (JSON-LD, meta, the preload link for `js/10c-connection-check.js`), `tools/build-site.mjs` (substitute `{{SITE_URL}}`, `{{ISSUES_URL}}`; copy the new pages only when `site.config.json.publicPages` is true), `js/10-ui-pages.js` (Help button).
 
 **Interfaces:** Produces `ConnCheck.run(): Promise<Array<{id:string, host:string, ok:boolean, ms:number, advice:string}>>` testing the game host, the Supabase host, the fallback host if configured and the PeerJS broker with `fetch(url,{mode:"no-cors",cache:"no-store"})` and a 6 s timeout; and `ConnCheck.report(rows): string` for the copy button.
 
