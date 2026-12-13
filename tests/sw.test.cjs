@@ -302,3 +302,30 @@ test("connect.html carries no build stamp (the deploy stamps index.html only) an
   await navigate(env, "connect.html");
   assert.ok(env.cached("as3d-abc1234").includes("connect.html"));
 });
+
+// ConnCheck (js/10c-connection-check.js) probes the game's own host. With the worker live, a page like connect.html is answered from the cache when the network fails, so a probe of
+// connect.html would read "Reachable" on a network that blocks the host. The probe must be a URL the worker never answers from the cache.
+test("the Connection check's game-host probe is never answered from the cache (a blocked host must not read Reachable), while connect.html itself still is", async () => {
+  const sandbox = { URL, Date, Math, JSON, String, Array, Object, Promise, Error, location: { host: "example.test", href: ABS("index.html") }, document: { currentScript: null } };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "js", "10c-connection-check.js"), "utf8"), sandbox);
+  const probe = sandbox.ConnCheck.probeUrl();
+  assert.ok(probe.startsWith(SCOPE) && new URL(probe).host === "example.test", "the probe is on the game's own host, inside the worker's scope: " + probe);
+  // the network is down; the cache holds the pages and the precached files
+  const down = new TypeError("Failed to fetch");
+  const env = boot({ net: { ...SITE, "connect.html": down, "precache.json": down, "index.html": down }, stores: { "as3d-abc1234": { "connect.html": "cached connect page", "index.html": "cached index", "js/a.js": "cached a" } } });
+  let ev = await env.fire("fetch", { request: env.request(probe, { mode: "no-cors", cache: "no-store" }) });
+  assert.ok(ev.responded, "the worker handles it (it is in scope), and then it must go to the network");
+  await assert.rejects(ev.responded, "with the network down the probe fails, so the check says Blocked or slow");
+  assert.ok(env.fetched.some(f => f.url === probe), "the probe went to the network");
+  // the same worker still serves the real page from the cache when offline
+  ev = await env.fire("fetch", { request: env.request("connect.html", { mode: "navigate" }) });
+  assert.equal(await (await ev.responded).text(), "cached connect page");
+  // the probe is neither a page nor a cached file: no cache entry could ever match it
+  assert.ok(!env.cached("as3d-abc1234").some(f => probe.replace(SCOPE, "").startsWith(f)), "the probe path is not in the cache");
+  // and with the network up it is answered by the network, like any file that is not cached
+  env.net["precache.json"] = '{"version":"abc1234","urls":[]}';
+  ev = await env.fire("fetch", { request: env.request(probe, { mode: "no-cors", cache: "no-store" }) });
+  assert.equal((await ev.responded).status, 200);
+});

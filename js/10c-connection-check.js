@@ -16,9 +16,12 @@ window.ConnCheck=(()=>{
  let state={phase:'idle',rows:null};
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const originOf=u=>{try{const o=new URL(u);return{host:o.host,url:o.origin+'/'}}catch{return null}};
+ // The game host is probed at precache.json: a real file on a deployed site, in the service worker's scope, but neither a page nor in its cache list, so the worker
+ // always sends it to the network. (connect.html would be answered from the cache when the network fails or is slow, and a blocked host would read "Reachable".)
+ function probeUrl(){return new URL('precache.json',location.href).href.split('#')[0].split('?')[0]+'?cc='+Date.now()}
  // what to test, in the order it is shown: this game's own host, the account host, any configured fallback host, the party broker
  async function targets(){
-  const list=[{id:'game',host:location.host,url:new URL('connect.html',location.href).href.split('#')[0].split('?')[0]+'?cc='+Date.now(),advice:ADVICE.game}],seen=new Set([location.host]);
+  const list=[{id:'game',host:location.host,url:probeUrl(),advice:ADVICE.game}],seen=new Set([location.host]);
   let cfg=window.ARENA_CLOUD_CONFIG;
   if(!cfg&&window.ArenaAccount&&typeof ArenaAccount.loadAccountsBackend==='function'){try{await ArenaAccount.loadAccountsBackend()}catch{}cfg=window.ARENA_CLOUD_CONFIG}
   const add=(id,u,advice)=>{const o=u&&originOf(u);if(o&&!seen.has(o.host)){seen.add(o.host);list.push({id,host:o.host,url:o.url,advice})}};
@@ -33,7 +36,7 @@ window.ConnCheck=(()=>{
    ok=true;
   }catch{ok=false}
   clearTimeout(timer);
-  // a cached copy can answer for the game's own page when the device is offline; that is not a working connection
+  // belt and braces: a device that knows it is offline is not connected, whatever answered
   if(t.id==='game'&&navigator.onLine===false)ok=false;
   return{id:t.id,host:t.host,ok,ms:Math.max(0,Math.round(performance.now()-t0)),advice:t.advice};
  }
@@ -71,5 +74,5 @@ window.ConnCheck=(()=>{
   const show=()=>{const out=document.getElementById('cc-out');if(out&&!out.querySelector('textarea')){const t=document.createElement('textarea');t.readOnly=true;t.rows=Math.min(8,text.split('\n').length);t.value=text;t.setAttribute('aria-label','Connection report');t.style.cssText='width:100%;margin-top:8px';out.appendChild(t);t.select()}said('Select the report and copy it')};
   try{navigator.clipboard.writeText(text).then(()=>said('Report copied'),show)}catch{show()}
  }
- return{run,report,section,list,start,copy,TIMEOUT_MS,ISSUES_URL:ISSUES,get build(){return BUILD}};
+ return{run,report,section,list,start,copy,probeUrl,TIMEOUT_MS,ISSUES_URL:ISSUES,get build(){return BUILD}};
 })();

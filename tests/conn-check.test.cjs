@@ -42,14 +42,15 @@ test("run() probes the game host, the account host and the PeerJS broker root wi
   assert.ok(rows.every(r => r.ok === true && Number.isFinite(r.ms) && r.ms >= 0 && typeof r.advice === "string"));
   assert.equal(w.calls.length, 3);
   const urls = w.calls.map(c => c.url);
-  assert.ok(urls[0].startsWith("https://game.example/ArenaStrike/connect.html"));
+  assert.ok(/^https:\/\/game\.example\/ArenaStrike\/precache\.json\?cc=\d+$/.test(urls[0]), "the game host is probed at a file the service worker never answers from its cache: " + urls[0]);
+  assert.equal(w.ConnCheck.probeUrl().replace(/\d+$/, ""), "https://game.example/ArenaStrike/precache.json?cc=");
   assert.equal(urls[1], "https://abcd1234.supabase.co/");
   assert.equal(urls[2], "https://0.peerjs.com/", "the broker is asked at its root, never the endpoint that makes ids");
   for (const c of w.calls) {
     assert.equal(c.opts.mode, "no-cors");
     assert.equal(c.opts.cache, "no-store");
     assert.ok(!c.opts.body && !c.opts.headers && c.opts.credentials === "omit", "no body, no headers, no cookies");
-    assert.ok(!/key|token|email|apikey|\?/.test(c.url.replace(/connect\.html\?[a-z]+=\d+$/, "")), "no account data in " + c.url);
+    assert.ok(!/key|token|email|apikey|\?/.test(c.url.replace(/precache\.json\?[a-z]+=\d+$/, "")), "no account data in " + c.url);
   }
 });
 

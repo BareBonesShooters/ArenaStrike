@@ -24,6 +24,7 @@ async function open({ blockAccount }) {
   page.on("request", r => { if (/^https?:/.test(r.url())) { seen.requests.push(r.url()); seen.headers.set(r.url(), r.headers()); } });
   await page.route(/supabase\.co/, r => blockAccount ? r.abort("blockedbyclient") : r.fulfill(JSON_OK));
   await page.route(/^https:\/\/0\.peerjs\.com\//, r => r.fulfill(JSON_OK));
+  await page.route(/\/precache\.json/, r => r.fulfill({ status: 200, contentType: "application/json", body: "{}" })); // the game host is probed at precache.json (a deploy has it, a plain checkout does not)
   await page.addInitScript(() => { window.__HARNESS = true; });
   await page.goto(url + "index.html", { waitUntil: "commit" });
   await page.waitForFunction(() => performance.getEntriesByName("as3d-playable").length > 0, null, { timeout: 60000, polling: 50 });

@@ -96,6 +96,8 @@ test("connect.html names every host the game may contact (the no-outside-hosts a
   for (const host of list.filter(h => !NAMESPACE_ONLY.includes(h))) assert.ok(html.includes(host), "connect.html does not mention " + host);
   for (const host of NAMESPACE_ONLY) assert.ok(!html.includes(host), "connect.html should not ask IT to allow " + host + ", a name that is never fetched");
   assert.ok(html.includes('href="' + ISSUES + '"'), "connect.html offers the Issues URL for reporting a block");
+  assert.match(text(html), /developers use them to publish community levels/, "the GitHub hosts are a developer-only tool (BattleLevels requireDev), not something a player needs");
+  assert.ok(!/Battle Sim Maker reads and publishes/.test(html));
 });
 
 test("publicPages false ships none of the three pages and nothing links to them; true ships all three, outside the offline cache", () => {
@@ -156,12 +158,20 @@ test("privacy.html is drafted from what the code stores, and flags what only the
   assert.ok(markers >= 3, "age, retention and deletion wording stays flagged; found " + markers);
   assert.ok(/<h2[^>]*>[^<]*(age|children)/i.test(html), "a visible section for age and child privacy");
   assert.ok(!/we (do not|never) (collect|store) any/i.test(html), "no blanket claim the code does not prove");
+  // what the server decides or stores cannot be proven from this repo (no SQL in it): the page says what the game sends, and flags the rest
+  assert.ok(!/shown publicly only for/i.test(t), "no 'only' claim about who the rankings list");
+  assert.match(t, /account service decides who is listed/);
+  assert.match(t, /that only players who ticked the box appear \[owner to confirm\]|\[owner to confirm\] that only players who ticked the box appear/);
+  assert.ok(!/linked to (their|the) account|not to a name/i.test(t), "no claim about how the server links a report");
+  assert.match(t, /what the service stores with each report and who can read it/);
+  assert.match(t, /a guest who opens report a problem, the rankings or the community-level list does reach the account service/);
   assert.ok(!/\b(ltd|llc|inc\.|gmbh)\b/i.test(t), "no invented company name");
 });
 
 test("about.html says what the game is and what a school needs to allow; contact.html says what to put in a report", () => {
   const about = text(read("about.html")).toLowerCase(), contact = text(read("contact.html")).toLowerCase();
   for (const w of ["free", "no install", "browser", "offline", "connect.html"]) assert.ok(about.includes(w) || read("about.html").includes(w), "about.html: " + w);
+  assert.ok(about.includes("game-icons.net") && about.includes("phosphor"), "about.html credits both icon sets the game ships (js/01-core.js)");
   for (const w of ["what happened", "device", "personal"]) assert.ok(contact.includes(w), "contact.html: " + w);
 });
 

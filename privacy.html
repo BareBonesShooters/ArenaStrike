@@ -52,7 +52,7 @@ footer{padding-bottom:32px;color:var(--mute);font-size:.9rem}
 <p>The game saves to your browser's local storage on this device: your display name, coins, items, progress and quests, your graphics, sound and control settings, a draft of any battle you are building, and a random identifier used only for bug reports sent as a guest. The game also keeps its own files in your browser's cache so it can start offline. The game sets no cookies. Clearing this site's data in your browser removes all of it.</p>
 
 <h2>If you play as a guest</h2>
-<p>Your save stays on this device and is not sent anywhere. A guest who just plays contacts no website other than the one the game is served from.</p>
+<p>Your save stays on this device and is not sent anywhere. A guest who just plays contacts no website other than the one the game is served from. A guest who opens Report a problem, the rankings or the community-level list does reach the account service, because that is where those are sent or fetched.</p>
 
 <h2>If you make an account</h2>
 <p>An account needs an account email and a password. They go to the account service the game uses (Supabase), which handles signing in and password resets; the game does not store your password. Once you are signed in the game also sends:</p>
@@ -61,10 +61,10 @@ footer{padding-bottom:32px;color:var(--mute);font-size:.9rem}
 <li>your display name, and whether you chose to appear in the public rankings;</li>
 <li>the result of ranked matches: the mode, kills, the wave reached and whether you won.</li>
 </ul>
-<p>Leaderboard names are shown publicly only for players who tick &ldquo;Show me in the public rankings&rdquo;. The rankings list the name with points, wins and best wave.</p>
+<p>Leaderboard names, with points, wins and best wave, appear in the public rankings. The game sends your choice (the &ldquo;Show me in the public rankings&rdquo; tick box) together with your display name, and the account service decides who is listed. <strong>[owner to confirm]</strong> that only players who ticked the box appear.</p>
 
 <h2>Bug reports</h2>
-<p>The Report a problem form sends the type of report, your title and description, the game mode, the game version, the size of your window and whether the phone layout is on. Signed-in players&rsquo; bug reports are linked to their account so they can see replies. A guest&rsquo;s report is linked only to the random identifier kept on this device, not to a name. Please leave passwords, payment details and other personal information out of reports. Developers read reports on the account service; problems posted on the GitHub Issues page are public.</p>
+<p>The Report a problem form sends the type of report, your title and description, the game mode, the game version, the size of your window and whether the phone layout is on. A signed-in player&rsquo;s report is sent through their account, and the game shows them their own reports and any replies. A guest&rsquo;s report sends the random identifier kept on this device instead, and no name. The game has a developer desk for reviewing reports. <strong>[owner to confirm]</strong> what the service stores with each report and who can read it. Please leave passwords, payment details and other personal information out of reports; problems posted on the GitHub Issues page are public.</p>
 
 <h2>Online parties</h2>
 <p>Only if you host or join an online party: the game uses PeerJS and WebRTC. It contacts the PeerJS broker (0.peerjs.com) with a room made from the party code, then connects players directly to each other. Everyone in the room can see your display name and your in-game actions, and WebRTC means they can also see your network address. Setting up the connection can also use STUN and relay servers (stun.l.google.com and the turn servers at peerjs.com), which see your network address too. Do not join a party if you do not want the people in it to see that.</p>
