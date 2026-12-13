@@ -3,11 +3,13 @@
 //  1. syntax of every JS file          4. index.html loads every js/*.js once, and nothing missing
 //  2. node --test tests/               5. lines added since HEAD: no console.log, no unguarded localStorage, no debugger
 //  3. line endings match tools/eol.json, no mixed files
+//  6. index.html, connect.html, css and js name no outside host except those in tools/lib/allowed-hosts.json (one host to play)
 // Prints one line per failure and exits 1, or "check: all passed".
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 process.chdir(ROOT);
@@ -73,6 +75,10 @@ for (const line of diff.split("\n")) {
   if (/localStorage\.(get|set|remove)Item/.test(l) && !/try\s*\{/.test(l)) fails.push(`added   ${file}: localStorage used outside try{} (throws in private mode): ${l.trim().slice(0, 100)}`);
 }
 
+// 6. outside hosts: the game must reach "playable" using only its own host (the scan is shared with tests/no-outside-hosts.test.cjs)
+const { scanOutsideHosts } = createRequire(import.meta.url)("./lib/outside-hosts.cjs");
+for (const o of scanOutsideHosts(ROOT)) fails.push(`host    ${o.file}:${o.line} names ${o.host}, which is not in tools/lib/allowed-hosts.json (the game must not need outside hosts to play)`);
+
 const secs = ((Date.now() - t0) / 1000).toFixed(1);
 if (fails.length) { console.log(`check: ${fails.length} problem(s) in ${secs}s`); for (const f of fails) console.log("  " + f); process.exit(1); }
-console.log(`check: all passed (${jsFiles.length} files, tests, line endings, script tags, added lines) in ${secs}s`);
+console.log(`check: all passed (${jsFiles.length} files, tests, line endings, script tags, added lines, outside hosts) in ${secs}s`);

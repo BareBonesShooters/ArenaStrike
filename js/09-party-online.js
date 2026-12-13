@@ -141,9 +141,9 @@ const Net=(()=>{
 let peer=null,conns=new Map(),pid="",rosterList=[],mode="ffa",bots=5,diff="medium",ready=false,lastStart=null,leaving=false,keepT=null;
 // PeerJS is only needed for online play, so it is no longer a render-blocking script: it loads when you host or join,
 // and is prefetched quietly once the page is idle so it is usually ready by then.
-const needPeer=(()=>{let st=0,wait=[];const SRC="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js",SRI="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR";
+const needPeer=(()=>{let st=0,wait=[];const SRC="js/vendor/peerjs-1.5.4.min.js";
 return cb=>{if(typeof Peer!=="undefined"){if(cb)cb(true);return}if(cb)wait.push(cb);if(st===1)return;st=1;
-const el=document.createElement("script");el.src=SRC;el.integrity=SRI;el.crossOrigin="anonymous";el.async=true;
+const el=document.createElement("script");el.src=SRC;el.async=true;
 const done=ok=>{st=ok?2:0;const w=wait;wait=[];for(const f of w)try{f(ok)}catch(e){}};el.onload=()=>done(typeof Peer!=="undefined");el.onerror=()=>done(false);document.head.appendChild(el)}})();
 try{(window.requestIdleCallback||(f=>setTimeout(f,4000)))(()=>needPeer(),{timeout:8000})}catch(e){}
 const api={state:"idle",code:"",err:"",onChange:null,get pid(){return pid},get ready(){return ready},
