@@ -33,7 +33,7 @@ const QL=[
 {n:"Low",pr:1,sh:0,cloud:1,props:.6,fx:.6,tex:1024,dust:.5,lite:1,tm:0,mz:0,vg:0,post:0,rim:.35,shR:40},
 {n:"Potato",pr:.7,sh:0,cloud:0,props:.4,fx:.4,tex:512,dust:.25,lite:1,tm:0,mz:0,vg:0,post:0,rim:.3,shR:40}];
 const Q=(()=>{
-let acc=0,n=0,skip=90,rs=1,cap=1,hold=0,good=0,upAt=-1e9,noUp=false,secs=0;
+let acc=0,n=0,skip=90,rs=1,cap=1,hold=0,good=0,upAt=-1e9,noUp=false,secs=0,scaleAt=-1e9; // scaleAt: when the render scale last changed (PerfPolicy keeps two plain scale steps 3 s apart)
 function fit(){rd.setPixelRatio(Math.min(devicePixelRatio||1,QL[S.gfx].pr)*rs);rd.setSize(innerWidth,innerHeight);Post.size()}
 function set(l,keep){
 l=clamp(l|0,0,QL.length-1);S.gfx=l;const q=QL[l];
@@ -54,34 +54,42 @@ if(WORLD.dust)WORLD.dust.visible=q.dust>0;
 acc=n=0;skip=90}
 function pick(v){if(v==="auto"){S.auto=1;S.ac=0;set(HW.tier)}else{S.auto=0;set(+v)}sv()}
 // a resolution change shifts frame times for a moment, so the next frames are skipped instead of being counted as slowness (that used to cascade into needless drops)
-function refit(){fit();skip=45}
+function refit(){fit();skip=45;scaleAt=performance.now()}
 function tick(ms){
 if(skip>0){skip--;return}
 if(ms>250||!S.auto)return;acc+=ms;n++;
 if(acc<1000&&n<90)return;
-const avg=acc/n;acc=n=0;secs++;
+const avg=acc/n;acc=n=0;secs++;const fl=PerfPolicy.scaleFloor({touch:isTouch()});
 if(avg>26){
 good=0;hold=3;cap=Math.min(cap,rs-.04);
 // dropping again soon after a step up means that level is too much for this device: stay below it for the rest of the session
 if(secs-upAt<25)noUp=true;
-if(rs>.7){rs=Math.max(.7,rs-.1);refit()}
+// the floor is half resolution on a phone and 0.7 on a computer (PerfPolicy.scaleFloor); the small margin stops 0.7000000000000001 from counting as one more step, which a 3 s gap would turn into a stall
+if(rs>fl+.001){if(PerfPolicy.scaleStepAllowed(performance.now(),scaleAt)){rs=Math.max(fl,rs-.1);refit()}}
 else if(S.gfx<QL.length-1){set(S.gfx+1,true);S.ac=S.gfx;rs=.9;cap=1;refit();sv();toast("Graphics lowered to "+QL[S.gfx].n+" for smoother play")}}
 else if(hold>0)hold--;
-else if(avg<19.5&&rs<cap){rs=Math.min(cap,rs+.05);refit()}
+else if(avg<19.5&&rs<cap){if(PerfPolicy.scaleStepAllowed(performance.now(),scaleAt)){rs=Math.min(cap,rs+.05);refit()}}
 // smooth for 20 seconds at full resolution: win back a level that an earlier slow patch took away, up to what this device was picked for
 else if(avg<18.5&&rs>=1&&!noUp&&S.gfx>HW.tier&&++good>=20){good=0;upAt=secs;set(S.gfx-1,true);S.ac=Math.max(HW.tier,S.gfx);rs=cap=1;refit();sv();toast("Graphics raised to "+QL[S.gfx].n)}}
 return{set,pick,tick,get scale(){return rs},reset(){acc=n=0;skip=90;cap=1}}})();
 rd.shadowMap.autoUpdate=false;
 Q.set(S.gfx==null?1:S.gfx);
-// a GPU driver reset (common on Windows and Linux when a driver is pushed too hard) loses the WebGL context; three.js rebuilds it, and Auto drops a level so it does not happen again
+// a GPU driver reset (common on Windows and Linux when a driver is pushed too hard) loses the WebGL context. While it is gone the loop draws nothing and starts no shader compiles (GLCtx.lost);
+// preventDefault() on the loss is what lets the browser give the context back. three.js re-uploads its own textures, geometry and programs once it is restored, Q.set() below rebuilds the
+// render size, shadow map and post-processing targets through the usual fit() path, Warm.kick() compiles the current world's shaders again, and Auto drops a level so it does not happen again.
+const GLCtx={lost:false};
+rd.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();GLCtx.lost=true});
 rd.domElement.addEventListener("webglcontextrestored",()=>{
-try{if(S.auto&&S.gfx<QL.length-1){Q.set(S.gfx+1);S.ac=S.gfx;sv();toast("Graphics driver reset. Lowered to "+QL[S.gfx].n)}else Q.set(S.gfx)}catch(e){}});
+GLCtx.lost=false;
+try{if(S.auto&&S.gfx<QL.length-1){Q.set(S.gfx+1);S.ac=S.gfx;sv();toast("Graphics driver reset. Lowered to "+QL[S.gfx].n)}else Q.set(S.gfx)}catch(e){}
+try{Warm.kick()}catch(e){}});
 
 let lastT=performance.now(),clock=0,loopErr="",fr=0;
-// frame cap: a chosen limit (S.opt.fps 60 or 30), or 30 from the battery saver (always on, or "auto" when the battery is low and not charging).
-// Skipped display refreshes leave the GPU idle, which is what saves heat and battery on phones and 120 Hz screens.
+// frame cap (the rules are in js/00c-perf-policy.js): a chosen limit (S.opt.fps 60 or 30, or "none"), 30 from the battery saver (always on, or "auto" when the battery is low and not charging),
+// and with no choice saved 60 on a touch phone and no limit on a computer. Skipped display refreshes leave the GPU idle, which is what saves heat and battery on phones and 120 Hz screens.
 const Batt={low:false};try{if(navigator.getBattery)navigator.getBattery().then(b=>{const up=()=>{const w=Batt.low;Batt.low=!b.charging&&b.level<=.2;if(Batt.low&&!w&&(!S.opt||S.opt.bsave!=="off"))try{toast("Battery low: frame rate capped at 30 to save power")}catch(e){}};up();b.addEventListener("levelchange",up);b.addEventListener("chargingchange",up)}).catch(()=>{})}catch(e){}
-function fpsCap(){const o=S.opt||{},bs=o.bsave==="on"||(o.bsave!=="off"&&Batt.low);return bs?30:(+o.fps||0)}
+const FPO={opt:null,battLow:false,touch:false,tierName:""},PACE={next:0};
+function fpsCap(){FPO.opt=S.opt;FPO.battLow=Batt.low;FPO.touch=isTouch();FPO.tierName=QL[S.gfx]?QL[S.gfx].n:"";return PerfPolicy.fpsCap(FPO)}
 // Shader warm-up. A freshly built world compiled its shaders on the first draw, which froze the title reel, the lobby and the start of a match
 // for 0.2-0.7 s on a fast Mac (seconds on weaker GPUs). After any world build we compile in parallel (KHR_parallel_shader_compile) and hold
 // frames, game time included, until the programs are ready. Capped (warm.maxMs) so a slow driver can never hang the game.
@@ -97,10 +105,11 @@ const post=typeof Post==="object"&&Post.on; // only touch the render target in P
 try{if(post){rd.setRenderTarget(WRT||(WRT=new T.WebGLRenderTarget(1,1)));L.push(rd.compileAsync(s,c));if(vm){rd.setRenderTarget(null);L.push(rd.compileAsync(s,c))}}
 else L.push(rd.compileAsync(s,c))}catch(e){}finally{if(post)rd.setRenderTarget(prev);hid.forEach(o=>o.visible=false)}return L}
 const Warm=(()=>{let busy=0,since=0,gen=0;return{
-kick(){if(typeof rd.compileAsync!=="function")return;const g=++gen;busy=1;since=performance.now();
+kick(){if(typeof rd.compileAsync!=="function"||GLCtx.lost)return;const g=++gen;busy=1;since=performance.now();
 const L=warmFor(sc,cam,0);try{if(VM.scene&&VM.cam)L.push(...warmFor(VM.scene,VM.cam,1))}catch(e){}
 Promise.all(L).catch(()=>{}).finally(()=>{if(g===gen)busy=0})},
-get busy(){if(busy&&performance.now()-since>Tune.n("warm.maxMs",1500,200,5000))busy=0;return!!busy}}})();
+get busy(){if(busy&&performance.now()-since>Tune.n("warm.maxMs",1500,200,5000))busy=0;return!!busy},
+get gen(){return gen}}})(); // gen: counts world builds (buildWorld calls kick), so the shadow cadence can redraw the shadow map on the first frame of a new world
 // Service worker (sw.js): once the game is playable, tell it to start filling its offline cache (it never starts earlier, so the first visit is not slowed), and show
 // one small toast when a newer build is waiting (the worker posts {type:"update"}, one is already waiting when the page looks, or the page's own update() check finds it). The reload applies it; see the header of sw.js.
 const SWPage=(()=>{const sw=navigator.serviceWorker;let said=0;
@@ -111,14 +120,26 @@ const watch=reg=>{const n=reg.installing;if(n)n.addEventListener("statechange",(
 const look=reg=>{tell(reg.active);const w=reg.waiting;if(w){tell(w);if(sw.controller)say()}watch(reg);try{reg.addEventListener("updatefound",()=>watch(reg));reg.update().catch(()=>{})}catch(e){}}; // update(): ask for a newer sw.js now, so a game left open or a browser that skips its own check still finds a new deploy
 return{ready(){if(!sw)return;const go=()=>{sw.ready.then(look).catch(()=>{})};if(window.requestIdleCallback)requestIdleCallback(go,{timeout:4000});else setTimeout(go,1500)}}})();
 let playMarked=0;
+const SHO={tierName:"",touch:false},SHC={x:0,y:0,z:0,w:-1,v:"",s:""};
+function shadowCut(){const p=cam.position,dx=p.x-SHC.x,dy=p.y-SHC.y,dz=p.z-SHC.z,cut=dx*dx+dy*dy+dz*dz>16||SHC.w!==Warm.gen||SHC.v!==view||SHC.s!==state;SHC.x=p.x;SHC.y=p.y;SHC.z=p.z;SHC.w=Warm.gen;SHC.v=view;SHC.s=state;return cut}
+// body.pg-open is set while a page (shop, loadout, settings...) is showing (js/10-ui-pages.js). The world is skipped behind it only when that page's own style is opaque: today it is a thin
+// dark gradient with a blurred glass sheet on top, so the world shows through and the lobby keeps its normal reduced rate. Read once per opening, not per frame.
+let pgSeen=false,pgHides=false;
+function pgCovers(){if(!document.body.classList.contains("pg-open")){pgSeen=false;return false}
+if(!pgSeen){pgSeen=true;const el=$("pg");pgHides=!!el&&PerfPolicy.coversCanvas(getComputedStyle(el))}return pgHides}
 function loop(now){
 requestAnimationFrame(loop);
-const fcap=fpsCap();if(fcap&&now-lastT<1000/fcap-2)return;
-const raw=now-lastT,dt=Math.min(.05,Math.max(0,raw/1000));lastT=now;clock+=dt;fr++;
+const fcap=fpsCap();if(!PerfPolicy.pace(PACE,now,fcap))return;
+const raw=now-lastT,dt=Math.min(.05,Math.max(0,raw/1000));lastT=now;
+if(GLCtx.lost)return; // no GPU context: nothing draws, nothing compiles; lastT is current, so the first frame after it comes back has a normal dt
+clock+=dt;fr++;
 try{
 if(Warm.busy)return;
 if(!playMarked){playMarked=1;try{performance.mark("as3d-playable")}catch(e){}try{startBaking()}catch(e){}try{ArenaAccount.loadWhenIdle()}catch(e){}try{SWPage.ready()}catch(e){}} // load probe: the first frame after the shader warm-up hold, so the game is drawing and the lobby takes input. Sound baking and the account backend (Supabase) start only after this
 const playing=state==="play",paused=state==="pause";
+// an opaque page (checked once per opening) hides the world, so a lobby behind it is not drawn at all; lastT and clock above keep running, so the first frame after it closes has a normal dt
+const pgHid=pgCovers(); // asked every frame so the once-per-opening check resets whenever the page is closed
+if(pgHid&&!playing&&!paused&&state!=="title")return;
 // the lobby orbit is slow, so it renders at half rate (a third on weak settings) and leaves the GPU free for the blurred panels
 if(!playing&&!paused&&state!=="title"&&fr%(S.gfx>2?(SOFT?6:3):2)){return}
 // a paused scene is static, so it only needs an occasional redraw
@@ -132,7 +153,9 @@ cam.position.set(Math.sin(a)*34,Tune.n("lobby.camY",10,4,24),Math.cos(a)*34);cam
 worldFrame(dt,clock);animSkins(clock);if(playing){HB.update(dt);warmGunsOnce()}else LH.frame(dt); // low-health muffle and red edge ease out after leaving a match too, or the menus stay dulled at ~2 kHz
 if(!paused){Fx.step(dt);Fx.tracers(dt);Gfx.step(dt)}
 Light.frame(dt);Cleaner.frame(dt);BossLit.tick();
-rd.shadowMap.needsUpdate=S.gfx<2||!(fr&1);
+// the shadow map is redrawn every PerfPolicy.shadowEvery frames (every frame on a computer's Ultra High and High); a world build, a view or state change or a camera jump of 4 m or more redraws it at once
+SHO.tierName=QL[S.gfx].n;SHO.touch=isTouch();const sEv=PerfPolicy.shadowEvery(SHO);
+rd.shadowMap.needsUpdate=sEv<2||shadowCut()||!(fr%sEv);
 const vmOn=(playing||paused||(state==="title"&&Title.fp))&&!(CustomBattle.active&&!CustomBattle.joined);
 Post.frame();
 if(Post.on){if(playing&&!(CustomBattle.active&&!CustomBattle.joined))Scope.lens(cg());Post.render(vmOn)}
@@ -147,6 +170,7 @@ if(String(e)!==loopErr){loopErr=String(e);console.error(e)}}}
 
 // software GL compiles shaders slowly, so the game's materials are compiled once while the lobby sits idle instead of freezing the first seconds of a match
 function prewarm(){
+if(GLCtx.lost)return;
 const a=new T.Group(),b=new T.Group();
 try{
 a.add(mkHuman({gun:GB("g2")}),mkMon(0),mkMon(1),mkMon(2),tag("warm","#fff",2),new T.Mesh(new T.TorusGeometry(1.1,.07,8,32),new T.MeshBasicMaterial({color:0xff3344})));
@@ -154,10 +178,10 @@ b.add(buildGun(GB("g2"),SK[0]).grp,buildKnife(KN[0]).grp);
 sc.add(a);VM.scene.add(b);rd.compile(sc,cam);rd.compile(VM.scene,VM.cam)}catch(e){}
 sc.remove(a);VM.scene.remove(b);disposeGeo(a);disposeGeo(b)}
 // once a match has its own lights, build one boss-shaped model off-screen (the same parts spawnBoss uses) and compile it, so the first boss does not stall the fight
-function warmBoss(){const a=new T.Group();try{a.add(mkMon(2),new T.Mesh(new T.TorusGeometry(1.1,.07,8,32),new T.MeshBasicMaterial({color:0xff3344})));sc.add(a);rd.compile(sc,cam)}catch(e){}sc.remove(a);disposeGeo(a)}
+function warmBoss(){if(GLCtx.lost)return;const a=new T.Group();try{a.add(mkMon(2),new T.Mesh(new T.TorusGeometry(1.1,.07,8,32),new T.MeshBasicMaterial({color:0xff3344})));sc.add(a);rd.compile(sc,cam)}catch(e){}sc.remove(a);disposeGeo(a)}
 setTimeout(()=>{if(state!=="play")prewarm()},1200);
 // every gun, skin and knife once, off-screen in its own scene but lit like the viewmodel, compiled in the background: a gun-game swap or a pickup then never compiles a shader mid-fight
-function prewarmGuns(){if(typeof rd.compileAsync!=="function")return;const s=new T.Group(),add=f=>{try{s.add(f().grp)}catch(e){}};G.forEach(x=>add(()=>{const b=buildGun(x,SK[0]);try{Scope.buildLens(b,x)}catch(e){}return b}));SK.forEach(k=>add(()=>buildGun(G[0],k)));KN.forEach(k=>add(()=>buildKnife(k)));
+function prewarmGuns(){if(typeof rd.compileAsync!=="function"||GLCtx.lost)return;const s=new T.Group(),add=f=>{try{s.add(f().grp)}catch(e){}};G.forEach(x=>add(()=>{const b=buildGun(x,SK[0]);try{Scope.buildLens(b,x)}catch(e){}return b}));SK.forEach(k=>add(()=>buildGun(G[0],k)));KN.forEach(k=>add(()=>buildKnife(k)));
 // inside the real viewmodel scene so every shader key matches; programs are created synchronously, so it is removed before any frame draws it
 VM.scene.add(s);let L=[];try{L=warmFor(VM.scene,VM.cam,1)}catch(e){}VM.scene.remove(s);Promise.all(L).catch(()=>{}).finally(()=>disposeGeo(s))}
 let gunsWarm=0; // run once, on the first match: the viewmodel only gets its lights then, and shader keys include the light setup

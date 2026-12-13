@@ -17,6 +17,7 @@ if(v==="")bkReady=false;
 try{if(view==="pg"&&v!=="pg"&&typeof Thumb!=="undefined")Thumb.flush()}catch(e){}
 try{if(v!==view)snd("whoosh",.55);Mus.view(v)}catch(e){}
 for(const id of["lobby","pg","ps","end"]){const el=$(id);if(!el)continue;const was=el.classList.contains("hid");el.classList.toggle("hid",id!==v);if(was&&id===v)enterEl(el)}
+document.body.classList.toggle("pg-open",v==="pg"); // the main loop reads this (see pgCovers in js/11-main-loop.js)
 if(HUDV.includes(v)){const h=$("hud");if(h)h.classList.add("hid")}
 // canvas must not steal lobby/UI clicks
 try{if(rd&&rd.domElement)rd.domElement.style.pointerEvents=(v===""||v==="hud")?"auto":"none"}catch(e){}
@@ -32,6 +33,7 @@ try{menuOpen=false;state="lobby"}catch(e){}
 // hard-toggle visibility without relying on anything else
 const pg=$("pg"),lb=$("lobby"),ps=$("ps"),en=$("end"),hd=$("hud");
 if(pg)pg.classList.add("hid");
+document.body.classList.remove("pg-open");
 if(ps)ps.classList.add("hid");
 if(en)en.classList.add("hid");
 if(lb){const was=lb.classList.contains("hid");lb.classList.remove("hid");if(was)enterEl(lb)}
@@ -748,7 +750,7 @@ function settingsHTML(head){const o=S.opt||{},sel=(i,lab,opts,cur)=>`<select dat
 return`<div class="sec sset">${head?"<h3>Settings</h3>":""}<div class="sgrid">
 ${sGrp("Aim",[sRow("Mouse sensitivity",rng("sens","Mouse sensitivity",.3,2.5,.05,S.sens),["sens",S.sens.toFixed(2)]),sRow("Scoped sensitivity",rng("ssens","Scoped sensitivity",.4,1.6,.05,S.ssens),["ssens",S.ssens.toFixed(2)]),sRow("Field of view",rng("fov","Field of view",60,100,1,S.fov||75),["fov",Math.round(S.fov||75)+"°"]),sRow("Aim down sights",sel("scope","Aim down sights mode",[["toggle","Toggle (click on / off)"],["hold","Hold (must hold right-click)"]],o.scopeToggle!==false?"toggle":"hold"))])}
 ${sGrp("Sound",[sRow("Volume",rng("vol","Volume",0,1,.05,S.vol),["vol",Math.round(S.vol*100)+"%"]),sRow("Music",rng("mvol","Music volume",0,1,.05,S.mvol),["mvol",Math.round(S.mvol*100)+"%"])])}
-${sGrp("Performance",[gfxSel(),sRow("Frame rate limit",sel("fps","Frame rate limit",[["0","No limit"],["60","60 fps"],["30","30 fps (cooler, longer battery)"]],+o.fps===60?"60":+o.fps===30?"30":"0")),sRow("Battery saver",sel("bsave","Battery saver",[["auto","Auto (30 fps when the battery is low)"],["on","Always on (30 fps)"],["off","Off"]],o.bsave==="on"||o.bsave==="off"?o.bsave:"auto"))])}
+${sGrp("Performance",[gfxSel(),sRow("Frame rate limit",sel("fps","Frame rate limit",[["","Default"],["none","No limit"],["60","60 fps"],["30","30 fps (cooler, longer battery)"]],PerfPolicy.fpsOption(o))),sRow("Battery saver",sel("bsave","Battery saver",[["auto","Auto (30 fps when the battery is low)"],["on","Always on (30 fps)"],["off","Off"]],o.bsave==="on"||o.bsave==="off"?o.bsave:"auto"))])}
 ${sGrp("Comfort",[sRow("Comfort mode",sel("comfort","Comfort mode",[["0","Off"],["1","On (no camera shake, head bob, FOV kick or screen flashes)"]],S.comfort?"1":"0")),sRow("Head bob",rng("bob","Head bob strength",0,1.5,.05,bob),["bob",Math.round(bob*100)+"%"])])}
 ${sGrp("Touch",[sRow("Aim assist",sel("assist","Touch aim assist",[["on","On (aim follows a target a little)"],["off","Off"]],o.assist===false?"off":"on")),sRow("Auto-fire",sel("autofire","Touch auto-fire",[["off","Off"],["on","On (shoots while the crosshair is on an enemy)"]],o.autoFire?"on":"off")),sRow("Gyro aiming",sel("gyro","Gyro aiming",[["off","Off"],["on","On (turn the phone to aim)"],["ads","Only while aiming down sights"]],o.gyro||"off")),
 `<div class="srow"><span class="sl"><span>Button layout</span></span><button class="b" data-a="tclay">Edit layout</button></div>`].filter((x,i)=>i<2||document.body.classList.contains("touch")))}
@@ -1068,7 +1070,7 @@ sens(t){S.sens=clamp(+t.value||1,.3,2.5);sv();syncSliders()},
 ssens(t){S.ssens=clamp(+t.value||1,.4,1.6);sv();syncSliders()},
 bob(t){S.bob=clamp(+t.value,0,1.5);sv();syncSliders()},
 comfort(t){S.comfort=t.value==="1";document.body.classList.toggle("comfort",S.comfort);sv();toast(S.comfort?"Comfort mode on":"Comfort mode off")},
-fps(t){if(!S.opt||typeof S.opt!=="object")S.opt={};S.opt.fps=+t.value||0;sv();Q.reset();toast(S.opt.fps?"Frame rate limited to "+S.opt.fps:"No frame rate limit")},
+fps(t){if(!S.opt||typeof S.opt!=="object")S.opt={};const v=PerfPolicy.fpsFromSelect(t.value);if(v===undefined)delete S.opt.fps;else S.opt.fps=v;sv();Q.reset();toast(v===undefined?"Frame rate limit: default":v==="none"?"No frame rate limit":"Frame rate limited to "+v)},
 bsave(t){if(!S.opt||typeof S.opt!=="object")S.opt={};S.opt.bsave=t.value;sv();Q.reset();toast(t.value==="on"?"Battery saver on (30 fps)":t.value==="off"?"Battery saver off":"Battery saver: automatic")},
 fov(t){S.fov=clamp(Math.round(+t.value||75),60,100);sv();syncSliders()},
 vol(t){setVol(clamp(+t.value,0,1));sv();syncSliders()},
