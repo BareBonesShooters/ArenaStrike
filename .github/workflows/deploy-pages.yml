@@ -24,18 +24,13 @@ jobs:
         uses: actions/checkout@v6
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Copy game files
+      - name: Build site
+        # tools/build-site.mjs copies the files listed in site.config.json, stamps every local css/js URL in index.html with ?v=<short sha>,
+        # stamps sw.js with the commit (so each deploy is a new service worker) and writes precache.json for offline play. It fails the
+        # step when the page names a file that is not shipped or a preload link does not match its script. The runner's own Node is enough (no npm install).
         run: |
-          mkdir -p _site
-          # sw.js is the service worker; vendor/ holds three.js, which the import map in index.html loads
-          cp index.html connect.html site.webmanifest arena-logo.svg preview-image.png sw.js _site/
-          cp -r css js icons vendor _site/
-          test -f _site/vendor/three-0.187.0/three.module.js
-          # Cache-bust: stamp every local css/js URL with this commit's short SHA
-          # so browsers and the Pages CDN never serve stale copies after a deploy.
-          V="${GITHUB_SHA::7}"
-          sed -i -E "s#(href|src)=\"((css|js)/[^\"?]+\.(css|js))\"#\1=\"\2?v=${V}\"#g" _site/index.html
-          grep -c "?v=${V}" _site/index.html
+          node --version
+          node tools/build-site.mjs --out _site --sha $GITHUB_SHA
       - name: Upload game
         uses: actions/upload-pages-artifact@v4
         with:

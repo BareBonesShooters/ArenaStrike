@@ -1,7 +1,7 @@
 "use strict";
 // Every script that js/00b-boot.js injects (the data-src tags in index.html) needs a <link rel="preload" as="script"> with the same URL,
 // and the Three.js modules that boot imports need modulepreload links. The rule itself lives in tools/lib/preload-links.cjs (shared with npm run check).
-const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), { spawnSync } = require("node:child_process");
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 const ROOT = path.join(__dirname, "..");
 const { dataSrcScripts, linkHrefs, missingPreloads, orphanPreloads, preloadProblems } = require(path.join(ROOT, "tools", "lib", "preload-links.cjs"));
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
@@ -38,28 +38,23 @@ test("check.mjs applies the shared preload rule and reports its problems", () =>
   assert.match(src, /preloadProblems\(html\)/, "check.mjs reports its problems");
 });
 
-// the deploy workflow stamps every css/js URL in index.html with ?v=<sha> (its sed also matches inside data-src="..."). A preload only helps when
-// its URL is byte-for-byte the URL the injected script asks for, so both must come out of the stamp identical.
-test("after the deploy workflow's stamping, each preload URL equals its data-src URL", () => {
-  const wf = fs.readFileSync(path.join(ROOT, ".github", "workflows", "deploy-pages.yml"), "utf8");
-  const m = wf.match(/sed -i -E "((?:[^"\\]|\\.)*)" _site\/index\.html/);
-  if (!m) return; // the stamp moved into tools/build-site.mjs (Task 4), which carries its own test
-  const expr = m[1].replace(/\\"/g, '"').replace("${V}", "abc1234"); // what the shell hands to sed
-  const tmp = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "stamp-"));
+// the deploy (tools/build-site.mjs, run by the workflow) stamps every css/js URL in index.html with ?v=<sha>, and the stamp also lands inside data-src="...".
+// A preload only helps when its URL is byte-for-byte the URL the injected script asks for, so both must come out of the stamp identical.
+// (buildSite itself refuses to build when they differ; this checks the same thing on its output with the shared rule.)
+test("after the deploy's stamping, each preload URL equals its data-src URL", async () => {
+  const { buildSite } = await import(require("node:url").pathToFileURL(path.join(ROOT, "tools", "build-site.mjs")).href);
+  const out = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "stamp-"));
   try {
-    const f = path.join(tmp, "index.html");
-    fs.writeFileSync(f, html);
-    const r = spawnSync("sed", ["-E", expr, f], { encoding: "utf8", maxBuffer: 64 << 20 });
-    assert.equal(r.status, 0, r.stderr);
-    const stamped = r.stdout;
+    buildSite({ src: ROOT, out, sha: "abc1234def5678" });
+    const stamped = fs.readFileSync(path.join(out, "index.html"), "utf8");
     const scripts = dataSrcScripts(stamped);
-    assert.ok(scripts.every(s => /\?v=abc1234$/.test(s)), "every data-src URL is stamped");
+    assert.ok(scripts.length > 20 && scripts.every(s => /\?v=abc1234$/.test(s)), "every data-src URL is stamped");
     assert.deepEqual(missingPreloads(stamped), [], "every stamped preload URL equals its stamped data-src URL");
     assert.deepEqual(orphanPreloads(stamped), []);
     // the module preloads for boot and the vendored Three.js stay unstamped (vendor/ is not css or js), and boot's own link is stamped like its script tag
     const boot = stamped.match(/<script\b[^>]*type="module"[^>]*src="([^"]*00b-boot\.js[^"]*)"/)[1];
     assert.ok(linkHrefs(stamped, "modulepreload").includes(boot), "the modulepreload for js/00b-boot.js equals the stamped script URL " + boot);
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
 // modulepreload: boot imports Three.js and its post-processing add-ons through the import map; each file in that graph gets a link so they download in parallel

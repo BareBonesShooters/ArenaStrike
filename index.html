@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="arena-logo.svg?v=5">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=5">
 <link rel="manifest" href="site.webmanifest?v=5">
-<script>if("serviceWorker"in navigator&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
+<script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 <script src="js/00a-tune.js"></script>
 <script src="js/00-mobile.js"></script>
 <script src="js/00-account-storage.js"></script>

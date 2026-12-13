@@ -51,3 +51,21 @@ try{
 assert.equal((await get(s.url+"Other/index.html")).status,200);
 assert.equal((await get(s.url+"ArenaStrike/index.html")).status,404);
 }finally{await s.close()}});
+
+test("hits lists what reached the server, setDir swaps the site for another build, and setDrop cuts chosen requests off",async()=>{
+const fs=require("node:fs"),os=require("node:os");
+const a=fs.mkdtempSync(path.join(os.tmpdir(),"pages-a-")),b=fs.mkdtempSync(path.join(os.tmpdir(),"pages-b-"));
+fs.writeFileSync(path.join(a,"index.html"),"build A");fs.writeFileSync(path.join(b,"index.html"),"build B");
+const {startPagesServer}=await mod();const s=await startPagesServer({dir:a});
+try{
+assert.equal((await get(s.url+"ArenaStrike/index.html")).body.toString(),"build A");
+await get(s.url+"ArenaStrike/missing.js");await get(s.url+"elsewhere/x.js");
+assert.deepEqual([...s.hits],["index.html","missing.js"],"requests outside the base are not site hits");
+s.resetHits();assert.deepEqual([...s.hits],[]);
+s.setDir(b);
+assert.equal((await get(s.url+"ArenaStrike/index.html")).body.toString(),"build B");
+s.setDrop(p=>p==="index.html");
+await assert.rejects(get(s.url+"ArenaStrike/index.html"),/socket hang up|ECONNRESET|aborted/);
+s.setDrop(null);
+assert.equal((await get(s.url+"ArenaStrike/index.html")).status,200);
+}finally{await s.close();fs.rmSync(a,{recursive:true,force:true});fs.rmSync(b,{recursive:true,force:true})}});

@@ -101,6 +101,15 @@ kick(){if(typeof rd.compileAsync!=="function")return;const g=++gen;busy=1;since=
 const L=warmFor(sc,cam,0);try{if(VM.scene&&VM.cam)L.push(...warmFor(VM.scene,VM.cam,1))}catch(e){}
 Promise.all(L).catch(()=>{}).finally(()=>{if(g===gen)busy=0})},
 get busy(){if(busy&&performance.now()-since>Tune.n("warm.maxMs",1500,200,5000))busy=0;return!!busy}}})();
+// Service worker (sw.js): once the game is playable, tell it to start filling its offline cache (it never starts earlier, so the first visit is not slowed), and show
+// one small toast when a newer build is waiting (the worker posts {type:"update"}, one is already waiting when the page looks, or the page's own update() check finds it). The reload applies it; see the header of sw.js.
+const SWPage=(()=>{const sw=navigator.serviceWorker;let said=0;
+const say=()=>{if(said)return;said=1;try{toast("Update ready, reload to apply",9000)}catch(e){}};
+if(sw)try{sw.addEventListener("message",e=>{if(e.data&&e.data.type==="update")say()})}catch(e){}
+const tell=w=>{try{if(w)w.postMessage({type:"ready"})}catch(e){}};
+const watch=reg=>{const n=reg.installing;if(n)n.addEventListener("statechange",()=>{if(n.state==="installed"){tell(reg.waiting);if(sw.controller)say()}})};
+const look=reg=>{tell(reg.active);const w=reg.waiting;if(w){tell(w);if(sw.controller)say()}watch(reg);try{reg.addEventListener("updatefound",()=>watch(reg));reg.update().catch(()=>{})}catch(e){}}; // update(): ask for a newer sw.js now, so a game left open or a browser that skips its own check still finds a new deploy
+return{ready(){if(!sw)return;const go=()=>{sw.ready.then(look).catch(()=>{})};if(window.requestIdleCallback)requestIdleCallback(go,{timeout:4000});else setTimeout(go,1500)}}})();
 let playMarked=0;
 function loop(now){
 requestAnimationFrame(loop);
@@ -108,7 +117,7 @@ const fcap=fpsCap();if(fcap&&now-lastT<1000/fcap-2)return;
 const raw=now-lastT,dt=Math.min(.05,Math.max(0,raw/1000));lastT=now;clock+=dt;fr++;
 try{
 if(Warm.busy)return;
-if(!playMarked){playMarked=1;try{performance.mark("as3d-playable")}catch(e){}try{startBaking()}catch(e){}try{ArenaAccount.loadWhenIdle()}catch(e){}} // load probe: the first frame after the shader warm-up hold, so the game is drawing and the lobby takes input. Sound baking and the account backend (Supabase) start only after this
+if(!playMarked){playMarked=1;try{performance.mark("as3d-playable")}catch(e){}try{startBaking()}catch(e){}try{ArenaAccount.loadWhenIdle()}catch(e){}try{SWPage.ready()}catch(e){}} // load probe: the first frame after the shader warm-up hold, so the game is drawing and the lobby takes input. Sound baking and the account backend (Supabase) start only after this
 const playing=state==="play",paused=state==="pause";
 // the lobby orbit is slow, so it renders at half rate (a third on weak settings) and leaves the GPU free for the blurred panels
 if(!playing&&!paused&&state!=="title"&&fr%(S.gfx>2?(SOFT?6:3):2)){return}

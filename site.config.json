@@ -1,0 +1,4 @@
+{
+  "base": "/ArenaStrike/",
+  "include": ["index.html", "connect.html", "site.webmanifest", "arena-logo.svg", "preview-image.png", "sw.js", "css", "js", "icons", "vendor"]
+}
