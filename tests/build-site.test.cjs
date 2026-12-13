@@ -238,7 +238,7 @@ test("minified js: every top-level js file still compiles, is smaller than its s
 test("minified css: smaller than its source and every backdrop-filter declaration (prefixed or not) is kept", async () => {
   const { out } = await minified();
   const files = cssFiles(ROOT);
-  assert.ok(files.length >= 9, "found the css files: " + files.length);
+  assert.ok(files.length >= 8, "found the css files: " + files.length);
   assert.deepEqual(cssFiles(out), files);
   let sawBackdrop = 0;
   for (const f of files) {

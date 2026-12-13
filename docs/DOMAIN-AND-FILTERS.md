@@ -6,7 +6,7 @@ Written 2026-12-10. The block page players see comes from the network's filter r
 
 - `barebonesshooters.github.io` is shared hosting. Strict filters often block the "hosting/personal sites" category or anything "Uncategorized".
 - Accounts use a Supabase host (`bjwjkhkfbismtipworth.supabase.co`), which filters often rate as hosting too.
-- Today the game also loads fonts from Google and Howler from cdnjs, which some filters block independently. The Foundation project removes those.
+- Fonts, Howler and PeerJS are now served from the game's own host (the Foundation project removed Google Fonts and cdnjs), so a school only has to allow the game host to reach the title screen. The account host above is loaded after the game is playable and is optional.
 
 ## Option A: stay on github.io and get the rating fixed (free)
 
