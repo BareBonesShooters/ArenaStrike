@@ -35,10 +35,11 @@ test("the build job: node 22 with the npm cache, npm ci, Chromium, the minified 
     /npx playwright-core install --with-deps chromium/,
     /node tools\/build-site\.mjs --out _site --sha \$\{\{ github\.sha \}\} --minify\b/,
     /npm run check\b/,
-    /node tools\/smoke\.mjs --dir _site\b/,
+    /node tools\/smoke\.mjs --dir _site --min-fps 2\s*$/m,
     /actions\/upload-pages-artifact@/,
   ].map(re => at(b, re));
   assert.deepEqual([...order].sort((x, y) => x - y), order, "the steps run in this order");
+  assert.match(b, /^    timeout-minutes:\s*20\s*$/m, "a hung software-GL run must not hold the github-pages concurrency group for the 6 hour default");
   assert.match(b, /node-version:\s*["']?22["']?\s*$/m);
   assert.match(b, /cache:\s*npm\s*$/m);
   assert.match(b, /upload-pages-artifact@v4[\s\S]*path:\s*_site/);

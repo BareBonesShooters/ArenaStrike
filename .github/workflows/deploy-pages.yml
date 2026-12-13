@@ -16,6 +16,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       pages: read
@@ -46,8 +47,9 @@ jobs:
       - name: Check
         run: npm run check
       - name: Smoke test the built site
-        # plays every mode in headless Chromium (software WebGL on the runner) against the minified _site folder; any failure stops the deploy
-        run: node tools/smoke.mjs --dir _site
+        # plays every mode in headless Chromium (software WebGL on the runner) against the minified _site folder; any failure stops the deploy.
+        # --min-fps 2: software drawing is slow, and a floor of 2 frames per second still catches a frozen or blank page
+        run: node tools/smoke.mjs --dir _site --min-fps 2
       - name: Upload game
         uses: actions/upload-pages-artifact@v4
         with:

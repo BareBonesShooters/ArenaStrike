@@ -7,15 +7,19 @@
 // npm run smoke -- --modes waves,duel   only some modes.   --secs 4   seconds of play per mode (default 2.5)
 // npm run smoke -- --dir _site   play a built site (node tools/build-site.mjs --out _site --sha <commit> [--minify]) served at /ArenaStrike/ like GitHub Pages,
 //   instead of the source tree. The deploy workflow runs this on the minified build and publishes only if it passes.
+// npm run smoke -- --min-fps 2   the frame-rate floor of each mode (default 10; tools/lib/smoke-fps.mjs). The CI runner draws WebGL in software, so the workflow lowers it.
 import fs from "node:fs";
 import path from "node:path";
 import { openGame, sleep } from "./lib/browser.mjs";
+import { parseMinFps, fpsProblem } from "./lib/smoke-fps.mjs";
 
 const argv = process.argv.slice(2);
 const opt = k => { const i = argv.indexOf("--" + k); return i < 0 ? null : argv[i + 1]; };
 const MODES = (opt("modes") || "duel,gg,waves,range,tut,parkour,duel1").split(",");
 const SECS = +(opt("secs") || 2.5);
 const DIR = opt("dir") || null;
+let MIN_FPS;
+try { MIN_FPS = parseMinFps(argv); } catch (e) { console.error(e.message); process.exit(2); }
 if (argv.includes("--dir") && (!DIR || !fs.existsSync(path.join(DIR, "index.html")))) { console.error(`smoke: --dir needs a built site folder with an index.html (node tools/build-site.mjs --out <folder> --sha <commit>), got ${DIR ? path.resolve(DIR) : "nothing"}`); process.exit(2); }
 const t0 = Date.now();
 const g = await openGame({ tier: 2, dir: DIR });
@@ -55,7 +59,8 @@ for (const m of MODES) {
     await page.keyboard.down("KeyD"); await sleep(SECS * 500); await page.keyboard.up("KeyD");
     h = await health();
     const fps = (h.fr - fr0) / SECS;
-    if (fps < 10) fails.push(`loop barely ran (${fps.toFixed(0)} frames/s)`);
+    const slow = fpsProblem(fps, MIN_FPS);
+    if (slow) fails.push(slow);
     if (h.loopErr) fails.push("main loop error: " + h.loopErr);
     fails.push(...h.bad);
 
