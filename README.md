@@ -6,17 +6,30 @@ Arena Strike 3D - Beta 2.0
 
 **Monster Rush** (30 s, 1080p): click the image to watch [trailer/monster-rush.mp4](trailer/monster-rush.mp4). Every shot is drawn in the game's own world, with its models, poses, recoil and death motion. The sound effects come from the game's own synthesizer, and the gunfire is timed to real gameplay footage.
 
-Open index.html in a browser (a local server such as `python3 -m http.server` is the safest way; double-clicking also works in most browsers).
+Run it from a local server such as `python3 -m http.server` and open http://localhost:8000/. Double-clicking index.html no longer works: the game loads Three.js as an ES module, and Chromium refuses to load modules from a file:// address.
+Live site: https://barebonesshooters.github.io/ArenaStrike/ (GitHub repo BareBonesShooters/ArenaStrike, deployed from branch `main`).
 
-index.html        page shell, icon sprite, CDN libraries (Three.js r128, Howler.js 2.2.4, PeerJS 1.5.4)
-css/style.css     all styling
-js/01..11-*.js    game code in load order (core, render+audio, world, models, player/input, modes, actions/HUD, parkour/radar, party/online, UI pages + cinematics, main loop)
+index.html        page shell, icon sprite, import map (Three.js r187, vendored in vendor/three-0.187.0/) and the game's script list
+css/style.css     main styling (the other css files sit beside it; the Outfit font is self-hosted in css/fonts/)
+js/00..11-*.js    game code in load order (boot, core, render+audio, world, models, player/input, modes, actions/HUD, parkour/radar, party/online, UI pages + cinematics, main loop)
+js/vendor/        Howler.js 2.2.4, PeerJS 1.5.4 and the Supabase SDK 2.118.0, all served from the game's own host
+connect.html      the page for school and office IT: which addresses to allow, and what still works without them
 
-The scripts are classic scripts sharing one global scope, so keep the load order in index.html.
+The game scripts are classic scripts sharing one global scope, so keep the load order of the `data-src` script tags in index.html (js/00b-boot.js loads them in that order once Three.js is ready).
+
+Checks, offline play and deploy
+- First time: `npm install`, then `npm run hooks` (runs `npm run check` before every commit). Every command, its flags and its timing: [tools/README.md](tools/README.md).
+- `npm test` runs `node --test tests/`. `npm run check` is the fast gate (syntax, tests, line endings, script tags, no outside hosts). `npm run smoke` plays every mode headless. `npm run perf` compares draw calls and frame time with `tools/perf-baseline.json`. `npm run shots` renders every map and diffs it against `shots/baseline`. `npm run load` measures the first load (time to title and to playable, bytes, requests, hosts) and, with flags, offline play and the update toast. `npm run finish` runs check, smoke, perf and shots in one go.
+- Probes, run as `node tools/<name>.mjs`: `probe-account-deferral` (the account backend stays out of start-up), `probe-audio-unlock` (audio unlocks on the first click or tap), `probe-context-loss` (the game survives a lost WebGL context), `probe-lobby-pause` (the lobby draws less behind an open page and resumes cleanly), `probe-conn-check` (Help's "Check my connection").
+- The game needs only its own host to become playable: fonts, Howler.js and PeerJS are self-hosted (PeerJS loads when you host or join, and online parties then also contact the PeerJS broker). The account backend (Supabase) loads after the game is playable and is optional.
+- After the first visit the game plays offline. The service worker (`sw.js`) fills its cache from `precache.json` once the game is playable, and when a new deploy is ready a toast says "Update ready, reload to apply". It does nothing on an unbuilt checkout, only on the deployed build.
+- Deploy: a push to `main` runs the Deploy game workflow. It builds the site with `tools/build-site.mjs --minify`, then `npm run check` and the smoke test must pass before Pages publishes it.
+- `site.config.json` holds the site address (`url`, `base`), the contact link (`issuesUrl`) and `publicPages`. While `publicPages` is `false`, `about.html`, `privacy.html` and `contact.html` are written but not shipped; they go live only after the owner confirms the `[owner to confirm]` items in `privacy.html`.
+- Contact and bug reports: https://github.com/BareBonesShooters/ArenaStrike/issues
 
 Accounts, reports and developer tools
 - See [SETUP-ACCOUNTS.md](SETUP-ACCOUNTS.md) for deployment, email delivery and disabled paid-plan placeholders.
-- Sign in to sync progress and restore your developer role. Guest play remains available.
+- Sign in to sync progress and restore your developer role. Guest play remains available. The account backend loads only after the game is playable; if a network blocks it the game plays on as a guest, and Help's "Check my connection" shows which addresses are blocked.
 - The sidebar includes Account and (for authorized accounts) Developer panel next to Settings.
 - Report a problem is at the bottom right. Reports require sign-in and can be reviewed in the developer panel.
 - Public rankings use client-reported results and basic validation; they are not cheat-proof.
@@ -31,10 +44,10 @@ Reward codes and developer access
 - Reward codes ignore letter case and surrounding spaces. Each code can be claimed once per browser save; inventory and redemption history persist with the existing local save.
 - Add or remove codes in `REDEEM_CODES` at the very top of `js/01-core.js`. Copy an entry for coins, items, or both, then commit. Commented examples are included. See [SETUP-CODES.md](SETUP-CODES.md) for copy-and-paste examples.
 - Codes use 1–64 letters, numbers, hyphens or underscores, starting with a letter or number. The browser hashes the entered code and stores only the hash for new claims. Existing claims from the previous version still prevent duplicate rewards.
-- The game reads the code list directly; `js/reward-codes.js` and `GAME_CODES` are no longer used. The Deploy game workflow publishes static files without a secret or build dependency. Reward checks require HTTPS or localhost to preserve hashed claim history.
-- Custom mode requires the separate, case-sensitive developer code on the Redeem codes page. Unlock it to open Battle Simulator or Sandbox, or return to Monster Rush and switch Custom mode On. Access lasts until page reload or Lock access; old saved Grind settings no longer enable it automatically. Online co-op cannot use Custom mode.
+- The game reads the code list directly; `js/reward-codes.js` and `GAME_CODES` are no longer used. The Deploy game workflow needs no secret and builds the site itself (see "Checks, offline play and deploy" above). Reward checks require HTTPS or localhost to preserve hashed claim history.
+- Custom mode requires the separate, case-sensitive developer code on the Redeem codes page. Unlock it to open Battle Simulator or Sandbox, or return to Monster Rush and switch Custom mode On. Access is remembered on this device until Lock access (with the account backend configured, developer status comes from the signed-in account's role instead); old saved Grind settings no longer enable it automatically. Online co-op cannot use Custom mode.
 - The shipped password is a SHA-256 digest in `DevAccess`. To change it, hash a new game-only password with SHA-256 and replace `passwordHash`. Password checks require HTTPS or localhost. This is a client-side convenience lock, not secure authorization; a server would be needed to enforce developer privileges against modified clients.
-- Run regression checks with `node --test tests/rewards.test.cjs tests/build-pages.test.cjs` (Node 24). Set `ARENA_TEST_DEV_PASSWORD` to the configured game-only password to also run the successful-unlock checks without publishing that password in the test file.
+- Run the regression checks with `npm test` (`node --test tests/`).
 - Reward codes are public in the game's source, and saves are local to each browser. Custom mode keeps its separate password. Secure account-based rewards would require a server.
 
 Custom battles and previews
@@ -96,11 +109,13 @@ New in Beta 1.6 (and Beta 1.5)
 - Motion polish: landing/sprint viewmodel motion, third-person air pose, HUD bumps and health trail, High-tier Bloom (js/11-main-loop.js)
 
 Libraries and credits
-- Three.js (MIT) - 3D rendering
+- Three.js r187 (MIT) - 3D rendering
 - Howler.js (MIT, goldfire/howler.js) - audio playback; every sound is synthesised in code, rendered once, then played through Howler
 - PeerJS (MIT) - online/party play
+- Supabase JS (MIT) - the optional account backend, loaded after the game is playable
+- Outfit (SIL Open Font License 1.1) - the game's main font, self-hosted
 - game-icons.net (CC BY 3.0, by Lorc, Delapouite and contributors) - item emblems and menu icons, inlined as SVG
 - Phosphor Icons (MIT, phosphoricons.com) - plain arrow and copy glyphs, inlined as SVG
-If the Howler CDN is blocked the game falls back to its built-in synth, so it still has sound.
+Howler.js is served from js/vendor/; if it does not load the game falls back to its built-in synth, so it still has sound.
 - Parkour specials (js/08-parkour-radar.js mk/slab/dynFrame): mv sliding platforms, cr crumbling slabs, bo launch pads (aim the jump at the next ledge), va vault walls; per-difficulty chances in SPD, per-map multipliers in MSS.sp; scenery ring built after bnd; S.pkLay=3
 - Monster Rush arenas (js/03-world.js arenaPack, opt.waves): four layouts picked by seed (fortress, crossing, colosseum, lanes), built before scatter props
