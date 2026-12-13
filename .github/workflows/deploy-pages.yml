@@ -24,13 +24,30 @@ jobs:
         uses: actions/checkout@v6
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        # esbuild (minifier) and playwright-core (the smoke run's browser driver) are devDependencies, pinned in package-lock.json
+        run: npm ci
+      - name: Install Chromium
+        # --with-deps adds the system libraries headless Chromium needs on the runner
+        run: npx playwright-core install --with-deps chromium
       - name: Build site
         # tools/build-site.mjs copies the files listed in site.config.json, stamps every local css/js URL in index.html with ?v=<short sha>,
         # stamps sw.js with the commit (so each deploy is a new service worker) and writes precache.json for offline play. It fails the
-        # step when the page names a file that is not shipped or a preload link does not match its script. The runner's own Node is enough (no npm install).
+        # step when the page names a file that is not shipped or a preload link does not match its script. --minify then shrinks js/*.js
+        # (not js/vendor/) and css with esbuild, keeping every file name, and fails the step if esbuild cannot handle a file.
         run: |
           node --version
-          node tools/build-site.mjs --out _site --sha $GITHUB_SHA
+          node tools/build-site.mjs --out _site --sha ${{ github.sha }} --minify
+      - name: Check
+        run: npm run check
+      - name: Smoke test the built site
+        # plays every mode in headless Chromium (software WebGL on the runner) against the minified _site folder; any failure stops the deploy
+        run: node tools/smoke.mjs --dir _site
       - name: Upload game
         uses: actions/upload-pages-artifact@v4
         with:

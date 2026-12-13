@@ -1,11 +1,12 @@
 // Shared headless-browser harness for shots, smoke and perf.
-// Serves the repo on a free localhost port, opens the game in headless Chromium with a seeded Math.random,
-// and collects console errors so every script can fail on them.
+// Serves the repo on a free localhost port (or, with openGame({ dir }), a built site folder under the /ArenaStrike/ path, the way GitHub Pages serves it),
+// opens the game in headless Chromium with a seeded Math.random, and collects console errors so every script can fail on them.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { startPagesServer } from "./pagesserver.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".woff2": "font/woff2" };
@@ -24,6 +25,15 @@ export function serve() {
   });
 }
 
+// The Chromium flags every run launches with. A Mac has a GPU, drawn through ANGLE on Metal. Anywhere else (the GitHub Actions ubuntu runner has no GPU and no display)
+// WebGL2 must come from SwiftShader, Chromium's software renderer: --use-gl=angle --use-angle=swiftshader pick it, and --enable-unsafe-swiftshader opts in to it, which
+// current Chromium requires before it will use SwiftShader for WebGL (Playwright passes that flag by default too). --ignore-gpu-blocklist stops Chromium refusing WebGL
+// on a machine it does not recognise. Software drawing is much slower than a GPU: it is for checking the game runs, not for timing it.
+export function launchArgs(platform = process.platform) {
+  const gpu = platform === "darwin" ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+  return [...gpu, "--autoplay-policy=no-user-gesture-required"];
+}
+
 // Playwright's own headless browser when it is installed; otherwise the Google Chrome already on this computer (no download)
 export async function launch(opts = {}) {
   try { return await chromium.launch(opts); }
@@ -32,9 +42,15 @@ export async function launch(opts = {}) {
 
 // settings written into the save before the game loads: no tutorial prompt, fixed tier, Auto off
 // mobile: true opens a touch phone (coarse pointer, touch events, ?touch=1), so the touch controls and phone layout are built
-export async function openGame({ tier = 1, width = 1280, height = 720, seed = 1234, extra = {}, mobile = false } = {}) {
-  const { srv, url } = await serve();
-  const browser = await launch({ headless: true, args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"] });
+// dir: a folder made by tools/build-site.mjs (what the deploy publishes) is served at /ArenaStrike/ instead of the source tree
+export async function openGame({ tier = 1, width = 1280, height = 720, seed = 1234, extra = {}, mobile = false, dir = null } = {}) {
+  let url, stop;
+  if (dir) {
+    if (!fs.existsSync(path.join(dir, "index.html"))) throw new Error(`openGame: ${path.resolve(dir)} has no index.html (build one with: node tools/build-site.mjs --out <folder> --sha <commit>)`);
+    const site = await startPagesServer({ dir, base: JSON.parse(fs.readFileSync(path.join(ROOT, "site.config.json"), "utf8")).base });
+    url = site.gameUrl; stop = () => site.close();
+  } else { const s = await serve(); url = s.url; stop = () => s.srv.close(); }
+  const browser = await launch({ headless: true, args: launchArgs() });
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, ...(mobile ? { isMobile: true, hasTouch: true } : {}) });
   const errors = [];
   // regular Chrome refuses mouse lock without a real click, and the game pauses when a lock fails; pretend it worked
@@ -54,7 +70,7 @@ export async function openGame({ tier = 1, width = 1280, height = 720, seed = 12
   await page.goto(url + "index.html" + (mobile ? "?touch=1" : ""));
   await page.waitForFunction(() => typeof startGame0 === "function" && typeof Q === "object" && typeof rd === "object", null, { timeout: 30000 });
   await page.waitForTimeout(800);
-  const close = async () => { await browser.close(); srv.close(); };
+  const close = async () => { await browser.close(); await stop(); };
   return { page, errors, close, url };
 }
 

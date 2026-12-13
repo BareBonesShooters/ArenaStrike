@@ -9,9 +9,15 @@
 //      and icons/ plus connect.html and site.webmanifest, as URLs relative to the site. Never index.html (stamped and network-first) or precache.json itself
 // It refuses to build (throws, the workflow step fails) when index.html has nothing to stamp, a page URL or import map entry names a file that is not
 // shipped, or a <link rel="preload" as="script"> href differs from the stamped data-src URL it is meant to serve (a preload that does not match is a wasted download).
+//   5. with --minify, after all of the above, shrinks the game's own code with esbuild: each top-level js/*.js (never js/vendor/) and each css/**/*.css, in place.
+//      File names, the ?v= stamps, the preload links and precache.json do not change; index.html, sw.js, vendor/, json, images and fonts are not touched.
+//      JS: whitespace and syntax only (minifyIdentifiers is off, so every global name the scripts share stays). CSS: full minify. Both are lowered to TARGET, so the output
+//      never needs a newer browser than the game's players are likely to have (school Chromebooks). If esbuild cannot minify a file for that target the build fails,
+//      naming the file, and the output folder is removed: it never ships unminified or half-minified files (an esbuild warning counts as a failure: for css
+//      esbuild drops what it cannot parse and only warns). esbuild is loaded only when minify is on.
 //   node tools/build-site.mjs --out _site --sha <commit> [--src .] [--minify]
-// buildSite({ src, out, sha, minify = false }) -> { files, version }   files: every file written, relative to out (including precache.json); version: sha
-// minify is accepted for Task 5 (deploy-time minification) and throws "not implemented" until then.
+// buildSite({ src, out, sha, minify = false }) -> { files, version, minified }   files: every file written, relative to out (including precache.json); version: sha;
+//   minified: [{ file, before, after }] for every file minify rewrote (empty without minify)
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -25,6 +31,9 @@ const STAMP = /(href|src)="((?:css|js)\/[^"?]+\.(?:css|js))"/g;
 const PRECACHE_DIRS = ["css", "js", "vendor", "icons"];
 const PRECACHE_FILES = ["connect.html", "site.webmanifest"];
 const SW_VERSION = /(const VERSION = ")[^"]*(";\s*\/\/ @build-version)/;
+// the oldest browsers the minified output must still run in: Chrome 80 (an old school Chromebook), Safari 15, Firefox 78 (ESR). esbuild lowers newer syntax
+// and css to this; it never emits more. Never leave this at esbuild's default (esnext).
+export const TARGET = ["chrome80", "safari15", "firefox78"];
 
 const posix = p => p.split(path.sep).join("/");
 const inside = (parent, child) => child === parent || child.startsWith(parent + path.sep);
@@ -52,8 +61,35 @@ function readConfig(src) {
   return cfg;
 }
 
+// the files minify rewrites, as paths relative to the site: top-level js/*.js (not js/vendor/ or any other folder) and every css file under css/
+function minifiable(outAbs) {
+  const js = path.join(outAbs, "js"), css = path.join(outAbs, "css");
+  return [
+    ...(fs.existsSync(js) ? fs.readdirSync(js, { withFileTypes: true }).filter(d => d.isFile() && d.name.endsWith(".js")).map(d => "js/" + d.name) : []),
+    ...(fs.existsSync(css) ? walk(css, outAbs).filter(f => f.endsWith(".css")) : []),
+  ].sort();
+}
+
+// esbuild is required here and nowhere else, so a plain build (and every machine without the devDependency) never loads it
+function minifyFiles(outAbs) {
+  const esbuild = createRequire(import.meta.url)("esbuild");
+  const done = [];
+  for (const rel of minifiable(outAbs)) {
+    const f = path.join(outAbs, rel), code = fs.readFileSync(f, "utf8");
+    const opts = rel.endsWith(".css") ? { loader: "css", minify: true } : { loader: "js", minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false };
+    const fail = m => new Error(`buildSite: minify failed for ${rel}: ${m && m.text ? m.text + (m.location ? ` (line ${m.location.line}, column ${m.location.column})` : "") : String((m && m.message) || m).split("\n")[0]}`);
+    let r;
+    try { r = esbuild.transformSync(code, { ...opts, target: TARGET, sourcefile: rel, logLevel: "silent" }); }
+    catch (e) { throw fail(e && Array.isArray(e.errors) && e.errors[0] ? e.errors[0] : e); }
+    // esbuild reports css it cannot parse, and syntax it cannot lower, as warnings and leaves the rule out or as it was: that is a half-minified file, so any warning fails the build
+    if (r.warnings.length) throw fail(r.warnings[0]);
+    fs.writeFileSync(f, r.code);
+    done.push({ file: rel, before: Buffer.byteLength(code), after: Buffer.byteLength(r.code) });
+  }
+  return done;
+}
+
 export function buildSite({ src = ROOT, out, sha, minify = false } = {}) {
-  if (minify) throw new Error("buildSite: minify is not implemented yet (it arrives with deploy-time minification)");
   if (typeof sha !== "string" || !/^[0-9A-Za-z._-]+$/.test(sha)) throw new Error("buildSite: sha is required (the commit this site is built from; letters, digits, . _ - only)");
   if (!out) throw new Error("buildSite: out is required");
   const srcAbs = path.resolve(src), outAbs = path.resolve(out), stamp = sha.slice(0, 7);
@@ -101,12 +137,18 @@ export function buildSite({ src = ROOT, out, sha, minify = false } = {}) {
     fs.writeFileSync(swFile, sw.replace(SW_VERSION, (m, a, b) => a + sha + b));
   }
 
+  // minify last, once every stamp is in place; a failure removes the whole output so nothing half minified can be published
+  let minified = [];
+  if (minify) {
+    try { minified = minifyFiles(outAbs); } catch (e) { fs.rmSync(outAbs, { recursive: true, force: true }); throw e; }
+  }
+
   const urls = [
     ...PRECACHE_DIRS.filter(d => fs.existsSync(path.join(outAbs, d))).flatMap(d => walk(path.join(outAbs, d), outAbs)),
     ...PRECACHE_FILES.filter(f => fs.existsSync(path.join(outAbs, f))),
   ].sort();
   fs.writeFileSync(path.join(outAbs, "precache.json"), JSON.stringify({ version: sha, urls }, null, 1) + "\n");
-  return { files: walk(outAbs), version: sha };
+  return { files: walk(outAbs), version: sha, minified };
 }
 
 // command line
@@ -118,6 +160,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   try {
     const r = buildSite({ src: opt("src") ? path.resolve(opt("src")) : ROOT, out, sha, minify: argv.includes("--minify") });
     const n = JSON.parse(fs.readFileSync(path.join(path.resolve(out), "precache.json"), "utf8")).urls.length;
-    console.log(`build-site: wrote ${path.resolve(out)} for ${r.version} (${r.files.length} files, ${n} in the offline cache list)`);
+    const kb = n => (n / 1024).toFixed(0) + " KB";
+    const m = r.minified.length ? `; minified ${r.minified.length} js/css files, ${kb(r.minified.reduce((t, x) => t + x.before, 0))} -> ${kb(r.minified.reduce((t, x) => t + x.after, 0))}` : "";
+    console.log(`build-site: wrote ${path.resolve(out)} for ${r.version} (${r.files.length} files, ${n} in the offline cache list${m})`);
   } catch (e) { console.error(String(e.message || e)); process.exit(1); }
 }

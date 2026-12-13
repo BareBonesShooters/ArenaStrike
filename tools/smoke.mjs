@@ -5,14 +5,20 @@
 //  Monster Rush extra: power-up picker opens, Escape pauses over it, resume keeps it open, picking closes it,
 //            nextWave advances the wave.
 // npm run smoke -- --modes waves,duel   only some modes.   --secs 4   seconds of play per mode (default 2.5)
+// npm run smoke -- --dir _site   play a built site (node tools/build-site.mjs --out _site --sha <commit> [--minify]) served at /ArenaStrike/ like GitHub Pages,
+//   instead of the source tree. The deploy workflow runs this on the minified build and publishes only if it passes.
+import fs from "node:fs";
+import path from "node:path";
 import { openGame, sleep } from "./lib/browser.mjs";
 
 const argv = process.argv.slice(2);
 const opt = k => { const i = argv.indexOf("--" + k); return i < 0 ? null : argv[i + 1]; };
 const MODES = (opt("modes") || "duel,gg,waves,range,tut,parkour,duel1").split(",");
 const SECS = +(opt("secs") || 2.5);
+const DIR = opt("dir") || null;
+if (argv.includes("--dir") && (!DIR || !fs.existsSync(path.join(DIR, "index.html")))) { console.error(`smoke: --dir needs a built site folder with an index.html (node tools/build-site.mjs --out <folder> --sha <commit>), got ${DIR ? path.resolve(DIR) : "nothing"}`); process.exit(2); }
 const t0 = Date.now();
-const g = await openGame({ tier: 2 });
+const g = await openGame({ tier: 2, dir: DIR });
 const { page } = g;
 const results = [];
 
@@ -89,7 +95,7 @@ await g.close();
 // (a drag on the move pad, a tap on fire), and no menu page may scroll sideways.
 if (!opt("modes") || argv.includes("--phone")) for (const [w, h] of [[844, 390], [390, 844]]) {
   const name = `phone ${w}x${h}`, fails = [];
-  const pg = await openGame({ tier: 3, width: w, height: h, mobile: true });
+  const pg = await openGame({ tier: 3, width: w, height: h, mobile: true, dir: DIR });
   try {
     const p = pg.page;
     const ui = await p.evaluate(() => ({ touch: document.body.classList.contains("touch"), tc: !!document.getElementById("tc"), mob: document.documentElement.classList.contains("mobile-ui") }));
@@ -125,7 +131,7 @@ if (!opt("modes") || argv.includes("--phone")) for (const [w, h] of [[844, 390],
 }
 
 const bad = results.filter(r => r.fails.length);
-console.log(`smoke: ${results.length - bad.length}/${results.length} modes passed in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+console.log(`smoke${DIR ? ` (${DIR})` : ""}: ${results.length - bad.length}/${results.length} modes passed in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 for (const r of results) {
   console.log(`  ${r.fails.length ? "FAIL" : "ok  "} ${r.m.padEnd(16)}${r.fps != null ? ` ${r.fps.toFixed(0)} fps, ${r.enemies} enemies` : ""}`);
   for (const f of r.fails) console.log("         " + f.slice(0, 300));
