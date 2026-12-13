@@ -99,12 +99,14 @@ kick(){if(typeof rd.compileAsync!=="function")return;const g=++gen;busy=1;since=
 const L=warmFor(sc,cam,0);try{if(VM.scene&&VM.cam)L.push(...warmFor(VM.scene,VM.cam,1))}catch(e){}
 Promise.all(L).catch(()=>{}).finally(()=>{if(g===gen)busy=0})},
 get busy(){if(busy&&performance.now()-since>Tune.n("warm.maxMs",1500,200,5000))busy=0;return!!busy}}})();
+let playMarked=0;
 function loop(now){
 requestAnimationFrame(loop);
 const fcap=fpsCap();if(fcap&&now-lastT<1000/fcap-2)return;
 const raw=now-lastT,dt=Math.min(.05,Math.max(0,raw/1000));lastT=now;clock+=dt;fr++;
 try{
 if(Warm.busy)return;
+if(!playMarked){playMarked=1;try{performance.mark("as3d-playable")}catch(e){}} // load probe: the first frame after the shader warm-up hold, so the game is drawing and the lobby takes input
 const playing=state==="play",paused=state==="pause";
 // the lobby orbit is slow, so it renders at half rate (a third on weak settings) and leaves the GPU free for the blurred panels
 if(!playing&&!paused&&state!=="title"&&fr%(S.gfx>2?(SOFT?6:3):2)){return}
@@ -330,7 +332,8 @@ fade=document.createElement("div");fade.style.cssText="position:fixed;inset:0;ba
 lab=document.createElement("div");lab.style.cssText="position:absolute;left:22px;bottom:20px;font-weight:800;letter-spacing:.14em;font-size:.8rem;color:#fff;text-shadow:0 2px 8px #000;text-transform:uppercase;text-align:left;pointer-events:none;z-index:3";el.appendChild(lab);
 goSeg(Math.floor(Math.random()*SEGS.length));
 const go=e=>{if(!on||e.metaKey||e.ctrlKey||e.altKey||/^F\d+$/.test(e.key||""))return;e.stopImmediatePropagation();e.preventDefault();end()};
-addEventListener("keydown",go,true);addEventListener("click",go,true)
+addEventListener("keydown",go,true);addEventListener("click",go,true);
+try{performance.mark("as3d-title")}catch(e){} // load probe (tools/loadprobe.mjs): the title screen is live and takes input
 }catch(err){console.error(err);end()}}
 function end(){
 if(!on&&!objs.length)return;
