@@ -19,9 +19,11 @@ export const MAPS = {
 // tier numbers: 0 Ultra, 1 High, 2 Medium, 3 Low, 4 Potato
 export const TIER_NAMES = ["ultra", "high", "medium", "low", "potato"];
 
+// code: camera code to run instead of VIEWS[view] (tools/make-map-thumbs.mjs has its own banner cameras; view then only seeds the random numbers)
+// pre: code run just before the world is built (tools/make-map-thumbs.mjs changes the sky and light of a theme with it)
 // returns {png (data url), calls, tris, ms}
-export async function renderView(page, { map, view, tier, seed = 777, png = true, reps = 1 }) {
-  return page.evaluate(({ map, view, tier, seed, png, code, reps }) => {
+export async function renderView(page, { map, view, tier, seed = 777, png = true, reps = 1, code = VIEWS[view], pre = "" }) {
+  return page.evaluate(({ map, view, tier, seed, png, code, reps, pre }) => {
     if (S.gfx !== tier) Q.set(tier);
     state = "lobby";
     const lv = map.startsWith("lv:") ? map.slice(3) : null;
@@ -33,6 +35,7 @@ export async function renderView(page, { map, view, tier, seed = 777, png = true
       // timing, so stop it first or the numbers and pictures change with how long the page took to boot
       try { Title.end(); } catch (e) {}
       try { clearEnts(); } catch (e) {}
+      if (pre) (0, eval)(pre);
       buildWorld(key, seed, lv ? { waves: true, level: lv } : {});
       window.__built = key + seed;
     }
@@ -56,5 +59,5 @@ export async function renderView(page, { map, view, tier, seed = 777, png = true
     let url = null;
     if (png) { const c = document.createElement("canvas"); c.width = rd.domElement.width; c.height = rd.domElement.height; c.getContext("2d").drawImage(rd.domElement, 0, 0); url = c.toDataURL("image/png"); }
     return { png: url, calls, tris, ms };
-  }, { map, view, tier, seed, png, code: VIEWS[view], reps });
+  }, { map, view, tier, seed, png, code, reps, pre });
 }

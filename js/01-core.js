@@ -577,7 +577,7 @@ try{if(typeof view!=="undefined"&&view==="pg"&&PAGE==="quests")renderPage(true)}
 if(done.length)questDone(done);else sv()};
 function questTickGlobal(){try{if(!Array.isArray(S.qb)||S.qb.length<QN){questFill();sv();questDot()}}catch(e){}}
 function questReady(){return !S.qseen}
-function questDot(){const b=document.querySelector('.rail .b[data-v="quests"]');if(!b)return;let d=b.querySelector(".rdot");const on=questReady();if(on&&!d){d=document.createElement("i");d.className="rdot";b.appendChild(d)}else if(!on&&d)d.remove()}
+function questDot(){const b=document.querySelector('#topbar [data-v="quests"]');if(!b)return;let d=b.querySelector(".rdot");const on=questReady();if(on&&!d){d=document.createElement("i");d.className="rdot";b.appendChild(d)}else if(!on&&d)d.remove()}
 function questDone(list){
 const have=new Set(S.qb.map(q=>q.n));let xp=0;
 for(const q of list){const i=S.qb.indexOf(q);if(i<0)continue;xp+=q.xp;const nq=qPick(q.t,have);if(nq)S.qb[i]=nq;else S.qb.splice(i,1);have.delete(q.n)}

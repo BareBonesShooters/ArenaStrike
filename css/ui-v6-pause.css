@@ -1,0 +1,226 @@
+/* The pause screen in Glass deck v6 (UI Phase B, Task 2). Console deck structure with the Refined glass look: one olive-khaki glass deck over the frozen world,
+   actions on the left (Resume is the one orange pill), the settings in tabs on the right, a key-hint line along the bottom, the daily quests as a solid card below.
+   Rules, enforced by tests/ui-motion.test.cjs (same as css/ui-v6.css):
+   - motion is transform and opacity only; colour never transitions (except on body.lite); no "transition: all"; every animation sits in prefers-reduced-motion:no-preference
+   - one blur only (.pdeck); body.lite, reduced transparency, no backdrop-filter support and phones get the solid fill; #ps itself and the quest card are never blurred
+   - Resume must never wait on a fade: opening animates (180 ms, 120 ms for a keyboard open), closing is instant; the 3 s freeze and the countdown are the hand-back
+   Tokens come from css/ui-v6.css; the two new ones are declared below. The behaviour hooks (tabs, run line, countdown, pad ring) come from Task 1. */
+:root{--p-w:920px;--p-drain:3s}
+
+/* ---------- the overlay: a scrim (its own layer, so no ancestor fades the deck's backdrop), then the deck, then the quest card ---------- */
+#ps{--ink:#F2EBDD;--ac:#FF7A1A;--ok:#86efac;--gold:#F5B73B;--rim:rgba(255,255,255,.12);
+z-index:58;display:flex;flex-direction:column;align-items:center;gap:24px;box-sizing:border-box;overflow:auto;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+background:none;color:var(--ink);font-family:var(--f-ui);scrollbar-width:thin}
+#ps::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(90% 80% at 50% 40%,rgba(30,32,18,.2),rgba(20,22,12,.5))}
+#ps>.pdeck{margin-top:auto}
+#ps>.pq{margin-bottom:auto}
+
+/* the wave banner and other flashes live behind the overlay: hide them while paused so no text ghosts through the translucent panels */
+body:has(#ps:not(.hid)) #msg{visibility:hidden}
+
+/* ---------- the deck: the one blurred panel ---------- */
+#ps .pdeck{position:relative;box-sizing:border-box;flex:none;width:min(var(--p-w),100%);display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-areas:"l r" "k k";border-radius:26px;
+background:var(--glass-sheen),var(--glass-fill);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+border:1px solid var(--rim);box-shadow:inset 0 1px 0 var(--rim-top),0 24px 60px rgba(0,0,0,.35)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#ps .pdeck{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-transparency:reduce){#ps .pdeck{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}#ps::before{background:rgba(6,5,3,.78)}}
+body.lite #ps .pdeck{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+/* the pause map overlay (#mapov .mapc) sits outside #ps and is a .gl, whose Low rule in glass.css blurs with !important: the same no-blur cases as the deck, solid fill instead */
+body.lite #mapov .gl{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(16,24,42,.95)!important}
+@media (prefers-reduced-transparency:reduce){#mapov .gl{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(16,24,42,.95)!important}}
+@media (prefers-contrast:more){#ps{--rim:rgba(255,255,255,.6)}}
+#ps .pd-l{grid-area:l;display:flex;flex-direction:column;gap:22px;padding:28px 24px 22px 28px;border-right:1px solid rgba(255,255,255,.1);min-width:0}
+#ps .pd-r{grid-area:r;display:flex;flex-direction:column;gap:24px;padding:28px 32px 26px;min-width:0}
+
+/* header: caps label, Bungee title, the run line and the map pills */
+#ps .psh{display:flex;flex-direction:column;align-items:flex-start;gap:0;text-align:left}
+#ps .eyebrow{display:inline-flex;align-items:center;gap:9px;font:700 14px/1.2 var(--f-cap);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2)}
+#ps .pdot{display:block;width:7px;height:7px;border-radius:50%;background:var(--ac);animation:none}
+#ps #pst{margin:8px 0 0;font:400 28px/1.06 var(--f-display);letter-spacing:.01em;text-transform:uppercase;color:var(--ink);text-wrap:balance}
+#ps .prun{margin:10px 0 0;font:500 15px/1.4 var(--f-ui);text-align:left;color:var(--ink-2)}
+#ps .prun:empty{display:none}
+#ps .pmeta{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;margin-top:12px}
+#ps .pmeta .pill{padding:4px 11px;border-radius:99px;background:var(--pill);border:1px solid rgba(255,255,255,.1);color:var(--ink);font:600 13px/1.4 var(--f-ui)}
+
+/* actions: icon and label on the left, the key tag on the right */
+#ps .pact-list{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+#ps .pgo{display:block}
+#ps .pbtn{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-height:48px;padding:6px 16px;border:0;border-radius:16px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);color:var(--ink);font:600 16px/1.25 var(--f-ui);text-align:left;cursor:pointer;
+transition:transform var(--dur-1) var(--ease-out),opacity var(--dur-1) linear}
+#ps .pbtn>span{min-width:0}
+#ps .pbtn .ic{flex:none;width:20px;height:20px}
+#ps .pbtn::before{content:"";position:absolute;z-index:-1;inset:0;background:rgba(255,255,255,.09);opacity:0;transition:opacity var(--dur-1) linear}
+#ps .pbtn:active{transform:scale(.97);transition-duration:90ms}
+#ps [data-a]:active{scale:none}
+#ps kbd{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:24px;height:24px;margin-left:auto;padding:0 8px;border-radius:7px;background:rgba(21,19,15,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);color:var(--ink);font:700 13px/1 var(--f-cap);letter-spacing:.08em;text-transform:uppercase}
+#ps .pbtn.primary{min-height:54px;border-radius:27px;background:linear-gradient(180deg,var(--ac-hi),var(--ac-lo));box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 26px -10px rgba(255,122,26,.7);color:#1B0E02;font-size:17px;font-weight:700}
+#ps .pbtn.primary::before{background:rgba(255,255,255,.16)}
+#ps .pbtn.primary kbd{background:rgba(27,14,2,.86);box-shadow:none;color:#FFE9D6}
+#ps .pcap{display:block;margin:8px 6px 0;font:500 13px/1.35 var(--f-ui);color:var(--ink-2)}
+#ps .pdiv{width:100%;height:1px;margin:8px 0 2px;border:0;background:rgba(255,255,255,.1)}
+#ps .pbtn.danger-quiet{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:var(--ink-2);font-weight:500}
+/* armed (Leave match and Restart run ask twice): a light rose wash, never a red fill, and the 3 s drain bar */
+#ps .pbtn.arm{color:#FFE3DF;box-shadow:inset 0 0 0 1px rgba(248,113,113,.75)}
+#ps .pbtn.arm::before{background:rgba(224,82,82,.22);opacity:1}
+#ps .pbtn::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:#F87171;transform:scaleX(0);transform-origin:left;pointer-events:none}
+#ps .pbtn.arm::after{transform:scaleX(1)}
+
+/* tabs and the segmented switch: one tinted layer fades in behind the selected one, so only opacity changes */
+#ps .ptabs,#ps .pseg{display:flex;flex-wrap:wrap;gap:6px}
+#ps .ptabs button,#ps .pseg button{position:relative;isolation:isolate;box-sizing:border-box;min-height:40px;padding:0 18px;border:0;border-radius:20px;background:none;color:var(--ink-2);font:500 15px/1 var(--f-ui);cursor:pointer;transition:transform var(--dur-1) var(--ease-out)}
+#ps .ptabs button::before,#ps .pseg button::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:rgba(255,122,26,.2);box-shadow:inset 0 0 0 1px rgba(255,122,26,.7);opacity:0;transition:opacity var(--dur-1) linear}
+#ps .ptabs button[aria-selected="true"],#ps .pseg button.on{color:var(--ink);font-weight:600}
+#ps .ptabs button[aria-selected="true"]::before,#ps .pseg button.on::before{opacity:1}
+#ps .ptabs button:active,#ps .pseg button:active{transform:scale(.97);transition-duration:90ms}
+#ps .pseg{flex-wrap:nowrap}
+#ps .pseg button{flex:1 1 0}
+
+/* settings rows: label left, value right, the control below; inactive panels hide (the hidden attribute loses to .pgrp's display) */
+#ps .pset{display:block}
+#ps .pset>[hidden]{display:none!important}
+#ps .pgrp{display:grid;gap:30px;margin:0;padding:0;border:0;background:none}
+#ps .pgrp .sf{display:grid;gap:12px;padding:0;border:0;background:none}
+#ps .pgrp .sf>span{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:500 16px/1.3 var(--f-ui);letter-spacing:0;text-transform:none;color:var(--ink)}
+#ps .pgrp .sf em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+#ps .pgrp input[type=range]{width:100%;margin:0}
+#ps .pgrp select{box-sizing:border-box;width:100%;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);color:var(--ink);font:500 15px var(--f-ui)}
+#ps .pgrp select option{background:#201f19;color:#F2EBDD}
+
+/* the key-hint line: keyboard glyphs by default, pad glyphs under html.pad (js/10e-menu-nav.js sets it); touch has no keys */
+#ps .pkeys{grid-area:k;display:flex;flex-wrap:wrap;gap:8px 26px;padding:12px 28px;border-top:1px solid rgba(255,255,255,.1)}
+#ps .pk-i{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+#ps .pk-k,#ps .pk-p{display:inline-flex;gap:4px}
+#ps .pk-p{display:none}
+html.pad #ps .pk-p{display:inline-flex}
+html.pad #ps .pk-k,html.pad #ps .pk-ko,html.pad #ps .pbtn kbd{display:none}
+#ps .pkeys kbd{margin-left:0;height:26px;min-width:26px}
+#ps .pk-p kbd{padding:0 4px;border-radius:13px;background:rgba(255,122,26,.16);box-shadow:inset 0 0 0 1.5px rgba(255,122,26,.7)}
+#ps .pkeys b{margin-left:2px;font:700 14px var(--f-cap);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2)}
+@media (hover:none),(pointer:coarse){#ps .pkeys,#ps .pbtn kbd{display:none}}
+
+/* focus: the orange ring is never removed; a pad has no :focus-visible heuristic, so it rings whatever it focuses (Task 1) */
+#ps :is(button,input,select,[tabindex]):focus-visible{outline:2px solid #FF7A1A;outline-offset:3px}
+html.pad #ps :focus{outline:2px solid #FF7A1A;outline-offset:3px}
+
+/* the daily quests: a solid card, not glass (one blur only) */
+#ps .pq{box-sizing:border-box;flex:none;display:flex;flex-direction:column;gap:12px;width:min(var(--p-w),100%);padding:16px 22px 18px;border-radius:22px;background:rgba(24,23,17,.9);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 16px 40px rgba(0,0,0,.28);color:var(--ink)}
+#ps .pqh{display:flex;align-items:center;gap:12px}
+#ps .pqh>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+#ps .pqh h3{margin:0;font:700 19px/1.15 var(--f-ui);white-space:nowrap;color:var(--ink)}
+#ps .pqh .eyebrow{letter-spacing:.18em;font-size:13px}
+#ps .pqh .pill{margin-left:auto;padding:4px 11px;border-radius:99px;background:rgba(255,255,255,.07);border:0;font:600 13px/1.4 var(--f-ui);color:var(--ink-2);white-space:nowrap}
+#ps .pqt{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;min-height:40px;padding:0 16px;border:0;border-radius:20px;background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);color:var(--ink);font:600 15px/1 var(--f-ui);cursor:pointer}
+#ps .pqt[aria-expanded="true"]::after{content:"\2212";margin-left:8px}
+#ps .pqt[aria-expanded="false"]::after{content:"+";margin-left:8px}
+#ps .pq.closed .pql{display:none}
+#ps .pql{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:90px;gap:8px;max-height:188px;overflow:auto;padding:2px 2px 2px 0;scrollbar-width:thin}
+#ps .qr{gap:12px;padding:10px 12px;border:0;border-radius:14px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);color:var(--ink)}
+#ps .qr .qd{width:9px;height:9px;align-self:center;border-radius:50%;box-shadow:none}
+#ps .qr b{font-size:.92rem;color:var(--ink)}
+#ps .qr small{color:var(--ink-2)}
+#ps .qr .qa{width:96px}
+#ps .qr .rsb{min-height:32px;border:0;border-radius:99px;background:rgba(255,255,255,.1);color:var(--ink);font-size:13px}
+#ps .qr .rsb:disabled{opacity:.45}
+
+/* the resume countdown (outside #ps, so it brings its own colours): a disc and a word that stay readable over any world, numeral by transform and opacity */
+#ps-cd{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none;color:#F2EBDD;font-family:var(--f-ui)}
+#ps-cd.hid{display:none}
+#ps-cd .cd-w{padding:6px 16px;border-radius:99px;background:rgba(21,19,15,.74);font:700 15px/1.2 var(--f-cap);letter-spacing:.2em;text-transform:uppercase}
+#ps-cd .cd-n{display:grid;place-items:center;box-sizing:border-box;width:min(32vmin,9.5rem);aspect-ratio:1;border-radius:50%;background:rgba(21,19,15,.74);box-shadow:inset 0 0 0 2px rgba(255,255,255,.28);font:400 min(17vmin,5.2rem)/1 var(--f-display);color:#F2EBDD}
+
+/* ---------- motion (only here, only when motion is allowed) ---------- */
+@keyframes pdeck-in{from{opacity:0;transform:translateY(8px) scale(.985)}}
+@keyframes pdeck-fade{from{opacity:0}}
+@keyframes pscrim{from{opacity:0}}
+@keyframes pset-in{from{opacity:0}}
+@keyframes pdrain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes pq-in{from{opacity:0;transform:translateY(6px)}}
+@keyframes cdpop{from{opacity:0;transform:scale(1.15)}}
+@media (prefers-reduced-motion:no-preference){
+body:not(.lite) #ps.enter>.pdeck{animation:pdeck-in 180ms var(--ease-out) backwards}
+body:not(.lite) #ps.enter.kb>.pdeck{animation:pdeck-fade 120ms var(--ease-out) backwards}
+body:not(.lite) #ps.enter::before{animation:pscrim 150ms linear backwards}
+body:not(.lite) #ps .pset>[role="tabpanel"]:not([hidden]){animation:pset-in 150ms linear backwards}
+body:not(.lite) #ps .pq.fresh .qr{animation:pq-in 220ms var(--ease-out) backwards;animation-delay:min(calc(120ms + var(--i,0)*30ms),360ms)}
+#ps .pbtn.arm::after{animation:pdrain var(--p-drain) linear forwards}
+#ps-cd .cd-n.pop{animation:cdpop 500ms var(--ease-out) backwards}
+}
+/* a phone upright pins Resume with position:fixed inside the deck, and a transform on the deck would make the deck its containing block: fade only */
+@media (prefers-reduced-motion:no-preference) and (max-width:700px) and (min-height:501px){
+html.mobile-ui body:not(.lite) #ps.enter>.pdeck{animation:pdeck-fade 180ms var(--ease-out) backwards}
+}
+@media (hover:hover) and (pointer:fine){
+#ps .pbtn:hover::before{opacity:1}
+#ps .pbtn.arm:hover::before{opacity:1}
+#ps .ptabs button:not([aria-selected="true"]):hover,#ps .pseg button:not(.on):hover{color:var(--ink)}
+}
+@media (prefers-reduced-motion:reduce){
+#ps .pdeck,#ps::before,#ps .pset>[role="tabpanel"],#ps .pq .qr{animation:none}
+#ps .pbtn,#ps .pbtn::before,#ps .ptabs button,#ps .ptabs button::before,#ps .pseg button,#ps .pseg button::before{transition:none}
+#ps .pbtn:active,#ps .ptabs button:active,#ps .pseg button:active{transform:none}
+#ps .pbtn.arm::after{animation:none;transform:scaleX(1)}
+#ps .pbtn.arm>span::after{content:" \00B7  3 s"}
+#ps-cd .cd-n{animation:none}
+}
+body.lite #ps .pbtn,body.lite #ps .ptabs button,body.lite #ps .pseg button{transform:none;transition:opacity 120ms linear}
+body.lite #ps .pbtn:active,body.lite #ps .ptabs button:active,body.lite #ps .pseg button:active{transform:none}
+
+/* ---------- sizes ---------- */
+/* a narrow window: one column, actions then settings */
+@media (max-width:900px) and (min-height:501px){
+#ps .pdeck{grid-template-columns:minmax(0,1fr);grid-template-areas:"l" "r" "k"}
+#ps .pd-l{border-right:0;border-bottom:1px solid rgba(255,255,255,.1);padding:24px 24px 20px}
+#ps .pd-r{padding:20px 24px 22px}
+#ps .pkeys{padding:12px 24px}
+#ps .pql{grid-template-columns:minmax(0,1fr)}
+}
+/* touch: 44 px targets, the quest toggle and the quest buttons included */
+@media (pointer:coarse){
+#ps .ptabs button,#ps .pseg button,#ps .pqt{min-height:44px}
+#ps .pbtn{min-height:48px}
+#ps .pbtn.primary{min-height:54px}
+#ps .pgrp input[type=range]{height:44px}
+#ps .qr .rsb{min-height:44px}
+#ps .pql{grid-auto-rows:auto;max-height:min(260px,40dvh)}
+}
+/* phones get a solid deck: no blur at all */
+@media (max-width:700px),(max-height:700px){html.mobile-ui #ps .pdeck{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (max-width:700px),(max-height:700px){html.mobile-ui #mapov .gl{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(16,24,42,.95)!important}}
+/* a phone upright: one column, Resume pinned above the safe area, content padded so nothing hides under it */
+@media (max-width:700px) and (min-height:501px){
+html.mobile-ui #ps{padding:calc(12px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(116px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));gap:12px}
+html.mobile-ui #ps .pdeck{border-radius:22px}
+html.mobile-ui #ps .pd-l{padding:18px 18px 14px;gap:12px}
+html.mobile-ui #ps .pd-r{padding:12px 18px 16px;gap:12px}
+html.mobile-ui #ps .pgrp{gap:14px}
+html.mobile-ui #ps #pst{font-size:27px}
+html.mobile-ui #ps .pact-list{margin-top:0}
+html.mobile-ui #ps .pgo{position:fixed;z-index:3;left:0;right:0;bottom:0;box-sizing:border-box;padding:10px max(14px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));background:rgba(32,34,26,.98);border-top:1px solid rgba(255,255,255,.12)}
+html.mobile-ui #ps .pcap{margin:6px 4px 0;text-align:center}
+html.mobile-ui #ps .pkeys{display:none}
+html.mobile-ui #ps .pql{grid-auto-rows:auto;max-height:none}
+html.mobile-ui #ps .pq{padding:14px 16px 16px;border-radius:20px}
+html.mobile-ui #ps .pqh{flex-wrap:wrap}
+html.mobile-ui #ps .pqh .pill{order:3;margin-left:0}
+html.mobile-ui #ps .pqt{margin-left:auto}
+}
+/* a phone on its side, or any window under 500 px tall: two columns, tightened, nothing needs a scroll */
+@media (max-height:500px) and (min-width:560px){
+#ps{padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));gap:10px}
+#ps .pdeck{grid-template-columns:minmax(230px,300px) minmax(0,1fr);border-radius:22px}
+#ps .pd-l{gap:12px;padding:14px 16px 14px 18px}
+#ps .pd-r{gap:12px;padding:14px 18px}
+#ps #pst{font-size:23px}
+#ps .prun{margin-top:6px;font-size:13px}
+#ps .pmeta{flex-wrap:nowrap;overflow:hidden;margin-top:6px}
+#ps .pmeta .pill{flex:none;padding:1px 9px;font-size:12px}
+#ps .pact-list{gap:6px}
+#ps .pbtn,#ps .pbtn.primary{min-height:44px;border-radius:14px}
+#ps .pbtn.primary{border-radius:22px}
+#ps .pcap{margin:4px 4px 0;font-size:12px;white-space:nowrap}
+#ps .pdiv{margin:2px 0}
+#ps .pkeys{display:none}
+#ps .pgrp{gap:12px}
+#ps .pq{padding:10px 16px}
+#ps .pql{grid-template-columns:minmax(0,1fr);max-height:180px}
+}

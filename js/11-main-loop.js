@@ -519,10 +519,11 @@ addEventListener("keydown",e=>{if(e.code==="Escape"&&view==="pg"){e.preventDefau
 const bump=el=>{if(!el||RM.matches)return;el.classList.remove("bump");void el.offsetWidth;el.classList.add("bump")};
 for(const id of["am","kcn","hpn","amx"]){const el=$(id);if(el)new MutationObserver(()=>bump(el)).observe(el,{childList:true,characterData:true,subtree:true})}
 const hp=$("hp");
-if(hp&&hp.parentNode){const tr=document.createElement("i");tr.id="hpt";hp.parentNode.insertBefore(tr,hp);let prev=100,tm=0;
-new MutationObserver(()=>{const w=parseFloat(hp.style.width)||0;clearTimeout(tm);
-if(w<prev){tr.style.transition="none";tr.style.width=prev+"%";void tr.offsetWidth;tm=setTimeout(()=>{tr.style.transition="width .55s cubic-bezier(.22,1,.36,1)";tr.style.width=w+"%"},260)}
-else{tr.style.transition="none";tr.style.width=w+"%"}
+// the damage trail follows the health bar's --f (hudFrame writes it only when it changes); it is a fill moved with transform, like the bar
+if(hp&&hp.parentNode){const tr=document.createElement("i");tr.id="hpt";hp.parentNode.insertBefore(tr,hp);let prev=1,tm=0;
+new MutationObserver(()=>{const w=parseFloat(hp.style.getPropertyValue("--f"));if(!(w>=0))return;clearTimeout(tm);
+if(w<prev){tr.style.transition="none";tr.style.setProperty("--g",prev);tm=setTimeout(()=>{tr.style.transition="transform .55s cubic-bezier(.22,1,.36,1)";tr.style.setProperty("--g",w)},260)}
+else{tr.style.transition="none";tr.style.setProperty("--g",w)}
 prev=w}).observe(hp,{attributes:true,attributeFilter:["style"]})}
 document.addEventListener("pointermove",e=>{const b=e.target&&e.target.closest&&e.target.closest(".b");if(!b)return;const r=b.getBoundingClientRect();b.style.setProperty("--bx",(e.clientX-r.left)+"px");b.style.setProperty("--by",(e.clientY-r.top)+"px")},{passive:true})}
 

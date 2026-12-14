@@ -46,7 +46,7 @@ footer{padding-bottom:32px;color:var(--mute);font-size:.9rem}
 <main>
 <h1>Privacy</h1>
 <p class="lead">What Arena Strike keeps on your device, what it sends, and to whom.</p>
-<div class="note"><strong>Draft.</strong> This page was written from what the game's code actually stores and sends. Anything the code cannot prove, such as age rules, how long data is kept, and legal wording, is marked <strong>[owner to confirm]</strong> and has not been decided yet.</div>
+<div class="note"><strong>In plain words, not legal advice.</strong> This page says what the game's own code stores and sends. It does not describe what the account service or GitHub keep on their side, except where it says so below.</div>
 
 <h2>What stays on this device</h2>
 <p>The game saves to your browser's local storage on this device: your display name, coins, items, progress and quests, your graphics, sound and control settings, a draft of any battle you are building, and a random identifier used only for bug reports sent as a guest. The game also keeps its own files in your browser's cache so it can start offline. The game sets no cookies. Clearing this site's data in your browser removes all of it.</p>
@@ -61,10 +61,10 @@ footer{padding-bottom:32px;color:var(--mute);font-size:.9rem}
 <li>your display name, and whether you chose to appear in the public rankings;</li>
 <li>the result of ranked matches: the mode, kills, the wave reached and whether you won.</li>
 </ul>
-<p>Leaderboard names, with points, wins and best wave, appear in the public rankings. The game sends your choice (the &ldquo;Show me in the public rankings&rdquo; tick box) together with your display name, and the account service decides who is listed. <strong>[owner to confirm]</strong> that only players who ticked the box appear.</p>
+<p>Leaderboard names, with points, wins and best wave, appear in the public rankings. The game sends your choice (the &ldquo;Show me in the public rankings&rdquo; tick box) together with your display name, and the account service decides who is listed.</p>
 
 <h2>Bug reports</h2>
-<p>The Report a problem form sends the type of report, your title and description, the game mode, the game version, the size of your window and whether the phone layout is on. A signed-in player&rsquo;s report is sent through their account, and the game shows them their own reports and any replies. A guest&rsquo;s report sends the random identifier kept on this device instead, and no name. The game has a developer desk for reviewing reports. <strong>[owner to confirm]</strong> what the service stores with each report and who can read it. Please leave passwords, payment details and other personal information out of reports; problems posted on the GitHub Issues page are public.</p>
+<p>The Report a problem form sends the type of report, your title and description, the game mode, the game version, the size of your window and whether the phone layout is on. A signed-in player&rsquo;s report is sent through their account, and the game shows them their own reports and any replies. A guest&rsquo;s report sends the random identifier kept on this device instead, and no name. The game has a developer desk for reviewing reports. This page does not describe how the account service stores reports or who can read them. Please leave passwords, payment details and other personal information out of reports; problems posted on the GitHub Issues page are public.</p>
 
 <h2>Online parties</h2>
 <p>Only if you host or join an online party: the game uses PeerJS and WebRTC. It contacts the PeerJS broker (0.peerjs.com) with a room made from the party code, then connects players directly to each other. Everyone in the room can see your display name and your in-game actions, and WebRTC means they can also see your network address. Setting up the connection can also use STUN and relay servers (stun.l.google.com and the turn servers at peerjs.com), which see your network address too. Do not join a party if you do not want the people in it to see that.</p>
@@ -73,16 +73,19 @@ footer{padding-bottom:32px;color:var(--mute);font-size:.9rem}
 <p>The game&rsquo;s own code has no analytics, advertising or tracking scripts, and does not ask for your location, camera or microphone. The game does not ask for your age or date of birth.</p>
 
 <h2>Hosting</h2>
-<p>The game is served by GitHub Pages. As with any web host, GitHub can see the network address of each visitor and has its own privacy statement. <strong>[owner to confirm]</strong> how long the host keeps those logs and whether any extra agreement is needed.</p>
+<p>The game is served by GitHub Pages. As with any web host, GitHub can see the network address of each visitor. GitHub's own privacy statement applies to that, and this page makes no promise about what GitHub keeps.</p>
 
 <h2>Age and children</h2>
-<p><strong>[owner to confirm]</strong> the minimum age for an account, whether children may make one, and what a parent or a school must agree to. Until that is decided, guest play needs no account and keeps its save on the device only.</p>
+<p>Accounts are for players aged 13 or older (the age line in US law), or 16 or older where the player lives in the European Union (the default age in EU data protection law; some EU countries set it lower, and 16 is used here for all of them). The game does not ask for your age and does not check it. If we learn that a player below that age has an account, the account and its data will be removed. Younger players can play as a guest: guest play needs no account and keeps its save on the device only.</p>
 
 <h2>Keeping and deleting your data</h2>
-<p>On your device, you can remove everything by clearing this site&rsquo;s data in your browser. In an account, the game can download a copy of your save and sign you out. <strong>[owner to confirm]</strong> how long account data and bug reports are kept and how a request to delete an account is handled; the game has no delete-account button yet.</p>
+<p>On your device, you can remove everything by clearing this site&rsquo;s data in your browser. In an account, the game can download a copy of your save and sign you out. Account data and bug reports are kept until the player asks for them to be removed. The game has no delete-account button yet, so a request goes through the public <a href="{{ISSUES_URL}}">Issues page</a>: give only your display name there, never your email or password.</p>
+
+<h2>Your rights</h2>
+<p>If you live in the European Union or the United Kingdom, the law gives you the right to ask to see the personal data held about you, to have it corrected or deleted, to restrict or object to how it is used, to receive a copy you can move elsewhere, and to withdraw consent you gave. You may also complain to your national data protection authority. To use any of these rights, contact us through the <a href="{{ISSUES_URL}}">Issues page</a> (display name only, never your email or password).</p>
 
 <h2>Who is responsible</h2>
-<p>Arena Strike is made by BareBonesShooters. <strong>[owner to confirm]</strong> the legal name, address and private contact for privacy requests. Until then, questions can go to the public <a href="{{ISSUES_URL}}">Issues page</a>; please do not put personal information in a public issue.</p>
+<p>Arena Strike is made by BareBonesShooters. It is the GitHub organisation that publishes the game, and the controller of the data described here. Questions and requests about privacy go to the public <a href="{{ISSUES_URL}}">Issues page</a>; please do not put personal information in a public issue.</p>
 </main>
 <footer>
 <p>Arena Strike 3D is made by BareBonesShooters. <a href="./">Back to the game</a></p>

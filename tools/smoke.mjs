@@ -7,6 +7,8 @@
 // npm run smoke -- --modes waves,duel   only some modes.   --secs 4   seconds of play per mode (default 2.5)
 // npm run smoke -- --dir _site   play a built site (node tools/build-site.mjs --out _site --sha <commit> [--minify]) served at /ArenaStrike/ like GitHub Pages,
 //   instead of the source tree. The deploy workflow runs this on the minified build and publishes only if it passes.
+// npm run smoke -- --throttle 6   slow the browser's CPU 6 times (CDP) to rehearse a slow CI runner; the default is 1 (no slowdown).
+// npm run smoke -- --real-lock   model the real browser's mouse lock (granted and released a moment after the request). The CI Chromium has it; the system Chrome stub does not.
 // npm run smoke -- --min-fps 2   the frame-rate floor of each mode (default 10; tools/lib/smoke-fps.mjs). The CI runner draws WebGL in software, so the workflow lowers it.
 import fs from "node:fs";
 import path from "node:path";
@@ -21,8 +23,11 @@ const DIR = opt("dir") || null;
 let MIN_FPS;
 try { MIN_FPS = parseMinFps(argv); } catch (e) { console.error(e.message); process.exit(2); }
 if (argv.includes("--dir") && (!DIR || !fs.existsSync(path.join(DIR, "index.html")))) { console.error(`smoke: --dir needs a built site folder with an index.html (node tools/build-site.mjs --out <folder> --sha <commit>), got ${DIR ? path.resolve(DIR) : "nothing"}`); process.exit(2); }
+const REALLOCK = argv.includes("--real-lock");
+const THROTTLE = +(opt("throttle") || 1);
+if (!(THROTTLE >= 1)) { console.error("smoke: --throttle needs a number of 1 or more (how many times to slow the browser's CPU), got " + opt("throttle")); process.exit(2); }
 const t0 = Date.now();
-const g = await openGame({ tier: 2, dir: DIR });
+const g = await openGame({ tier: 2, dir: DIR, throttle: THROTTLE, realLock: REALLOCK });
 const { page } = g;
 const results = [];
 
@@ -36,6 +41,21 @@ const health = () => page.evaluate(() => {
   for (const e of E) { const p = e.g && e.g.position; if (p && !(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z))) bad.push("enemy position NaN"); if (e.hp != null && !Number.isFinite(e.hp)) bad.push("enemy hp NaN"); }
   return { bad, loopErr: typeof loopErr === "string" ? loopErr : "", state, fr, enemies: E.length, wave };
 });
+
+// poll a condition inside the page until it holds (and keeps holding for `still` ms), up to `timeout` ms. A condition that never comes true throws,
+// so the step fails with what it was waiting for; { soft: true } returns false instead and leaves the caller's own check to fail with its own message.
+async function until(what, fn, { timeout = 20000, still = 0, soft = false } = {}) {
+  const t = Date.now(); let since = 0;
+  while (Date.now() - t < timeout) {
+    const ok = await page.evaluate(fn);
+    if (!ok) since = 0; else if (!since) since = Date.now();
+    if (ok && Date.now() - since >= still) return true;
+    await sleep(50);
+  }
+  if (soft) return false;
+  const now = await page.evaluate(() => ({ state, mode, menuOpen, dead: P.dead, lock: !!document.pointerLockElement, puov: !!document.getElementById("puov") })).catch(() => ({}));
+  throw new Error(`timed out after ${timeout} ms waiting for ${what} ${JSON.stringify(now)}`);
+}
 
 async function step(name, fn) {
   try { const r = await fn(); return r; } catch (e) { throw new Error(`${name}: ${e.message.split("\n")[0]}`); }
@@ -64,14 +84,23 @@ for (const m of MODES) {
     if (h.loopErr) fails.push("main loop error: " + h.loopErr);
     fails.push(...h.bad);
 
-    const pr = await page.evaluate(() => { pauseGame(); const a = state; resume(); return [a, state]; });
-    if (pr[0] !== "pause" || pr[1] !== "play") fails.push(`pause/resume went ${pr.join(" -> ")}`);
+    // pause, let the browser finish releasing the mouse lock (the game pauses when the lock is lost while playing, so a resume in the same
+    // instant is paused again a moment later: nobody can click Resume that fast), then resume and wait until play has settled
+    const a = await page.evaluate(() => { pauseGame(); return state; });
+    await until("the mouse lock to be released after pause", () => !document.pointerLockElement);
+    const b = await page.evaluate(() => { resume(); return state; });
+    if (a !== "pause" || b !== "play") fails.push(`pause/resume went ${a} -> ${b}`);
+    await until("play to settle after resume", () => state === "play" && !menuOpen && !(P.dead > 0), { still: 400 });
 
     if (m === "waves") {
       const w0 = h.wave;
-      const r = await page.evaluate(() => { offerPU(); return { ov: !!document.getElementById("puov"), menuOpen }; });
-      if (!r.ov || !r.menuOpen) fails.push("power-up picker did not open");
-      await page.keyboard.press("Escape"); await sleep(120);
+      // offerPU() does nothing unless the game is in play, so open it only once the match is playing, the player is alive and no menu is up
+      // (a slow runner can be mid-pause, mid-countdown or mid-death-animation at this point); a picker that still fails to open is then a real failure
+      await until("the match to be in play with the player alive", () => state === "play" && mode === "waves" && !menuOpen && !(P.dead > 0) && !document.getElementById("puov"), { still: 300 });
+      const r = await page.evaluate(() => { offerPU(); return { ov: !!document.getElementById("puov"), menuOpen, state }; });
+      if (!r.ov || !r.menuOpen) fails.push("power-up picker did not open " + JSON.stringify(r));
+      await page.keyboard.press("Escape");
+      await until("Escape to pause over the picker", () => state === "pause", { soft: true });
       const r2 = await page.evaluate(() => ({ state, ov: !!document.getElementById("puov") }));
       if (r2.state !== "pause") fails.push(`Escape over picker gave state=${r2.state}, expected pause`);
       const r3 = await page.evaluate(() => { resume(); return { state, menuOpen, ov: !!document.getElementById("puov") }; });
@@ -100,7 +129,7 @@ await g.close();
 // (a drag on the move pad, a tap on fire), and no menu page may scroll sideways.
 if (!opt("modes") || argv.includes("--phone")) for (const [w, h] of [[844, 390], [390, 844]]) {
   const name = `phone ${w}x${h}`, fails = [];
-  const pg = await openGame({ tier: 3, width: w, height: h, mobile: true, dir: DIR });
+  const pg = await openGame({ tier: 3, width: w, height: h, mobile: true, dir: DIR, throttle: THROTTLE, realLock: REALLOCK });
   try {
     const p = pg.page;
     const ui = await p.evaluate(() => ({ touch: document.body.classList.contains("touch"), tc: !!document.getElementById("tc"), mob: document.documentElement.classList.contains("mobile-ui") }));
@@ -108,13 +137,14 @@ if (!opt("modes") || argv.includes("--phone")) for (const [w, h] of [[844, 390],
     const wide = await p.evaluate(async () => {
       try { Title.end(); } catch (e) {} state = "lobby"; show("lobby");
       const out = []; const wait = ms => new Promise(r => setTimeout(r, ms));
-      for (const pgn of ["shop", "settings", "loadout", "quests"]) { try { openPage(pgn); } catch (e) { continue; } await wait(250);
+      for (const pgn of ["shop", "settings", "load", "quests"]) { try { openPage(pgn); } catch (e) { out.push(`openPage(${pgn}) threw`); continue; } await wait(250);
+        if (view !== "pg" || PAGE !== pgn) out.push(`${pgn} did not open (view ${view}, page ${PAGE})`);
         const sw = document.documentElement.scrollWidth, iw = innerWidth; if (sw > iw + 2) out.push(`${pgn} page is ${sw}px wide on a ${iw}px screen`); }
       try { show("lobby"); } catch (e) {} return out; });
     fails.push(...wide);
     await p.evaluate(() => { state = "lobby"; startGame0("waves"); });
     await sleep(400);
-    await p.waitForFunction(() => !(P.fz > 0), null, { timeout: 5000 }).catch(() => {}); // the start countdown freezes the player
+    await p.waitForFunction(() => !(P.fz > 0), null, { timeout: 30000 }).catch(() => {}); // the start countdown freezes the player; it counts game time, so a slow runner takes longer than 3 s
     const fr0 = await p.evaluate(() => fr), x0 = await p.evaluate(() => [P.x, P.z]);
     const pad = await p.evaluate(() => { const r = document.getElementById("tz"); const b = r.getBoundingClientRect(); return { x: b.left + Math.min(90, b.width * .3), y: b.top + b.height * .7 }; });
     const cdp = await p.context().newCDPSession(p);

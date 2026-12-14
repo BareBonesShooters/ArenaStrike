@@ -5,7 +5,7 @@ const txt=(id,v)=>{const e=el(id);if(e._v!==v){e._v=v;e.textContent=v}};
 const hide=(id,on)=>{const e=el(id);if(e._h!==!!on){e._h=!!on;e.classList.toggle("hid",!!on)}};
 const turnTo=(cur,to,k)=>cur+angDiff(cur,to)*Math.min(1,k);
 const KNIFE_D=55,GOAL_GG=30;
-let GOAL=5,bt=0,lastCount=0,hudT=0,probeT=0,lastYaw=0,lastPitch=0,regenShown=false,rangeT=0;
+let msC0=0,msFin=0,GOAL=5,bt=0,lastCount=0,hudT=0,probeT=0,lastYaw=0,lastPitch=0,regenShown=false,rangeT=0;
 const myLvl=()=>PT.on&&PT.me?PT.me.lvl:ggL;
 const cg=()=>mode==="range"?G[rangeG%G.length]:mode==="gg"?G[GGO[ggL%GGO.length]]:PT.on&&PT.mode==="gg"?G[GGO[(PT.me?PT.me.lvl:0)%GGO.length]]:I(eq().g);
 
@@ -163,7 +163,7 @@ try{Mus.set("battle")}catch(e){}
 if(m==="parkour"){if(!pkPicked){pkMapScreen();return}pkPicked=false}
 const nm=cleanName($("nm").value)||"Player";S.name=nm;try{Party.leave();corrReset()}catch(e){}mode=m;grind=customGrind;diff=m==="tut"?"easy":(DF[$("df").value]?$("df").value:"easy");
 if(m==="gg"||PT.on&&PT.mode==="gg")try{ggRoll()}catch(e){}GOAL=m==="gg"?GOAL_GG:m==="tut"?3:[3,5,10].includes(+$("rg").value)?+$("rg").value:5;
-myS=opS=kills=ggL=wave=wq=wn=bt=0;wPend.clear();tutF={};slot=0;lastCount=0;sv();
+myS=opS=kills=ggL=wave=wq=wn=bt=0;try{HX.reset()}catch(e){}msC0=S.coins;msFin=0;wPend.clear();tutF={};slot=0;lastCount=0;sv();
 PU=PUbase();PU.on=m==="waves";P.max=100;P.hp=100;xp=0;xpNeed=40;xpLevel=0;knifeCharge=0;knifeCharging=false;grenAim=false;clearGrenPrev();{const o=document.getElementById("puov");if(o)o.remove()}if(bossEl)bossEl.style.display="none";
 if(m==="party")return Party.startSolo();
 if(m==="duel1"){S.mp.mode="duel1";return Party.startSolo()}
@@ -203,8 +203,9 @@ else if(mode==="parkour"){const c=WORLD.course,f=PK.st.falls,bs=S.pkb&&typeof S.
 b=Math.round((c.base*(f===0?1.5:f<=3?1.2:1)+PK.st.gems*8)*.25);if(bs[pkK()]==null||f<bs[pkK()])bs[pkK()]=f;qAdd("pk",1);if(diff==="hard"||diff==="impossible")qAdd("pkh",1);if(diff==="impossible")qAdd("pkn",1);
 sub=f===0?"Flawless run, no falls":"You reached the golden beacon";st.push(["Falls",f],["Gems",PK.st.gems+" / "+c.gems.length],["Checkpoints",c.cps.length-1],["Best falls",bs[pkK()]],["Height",Math.round(PK.st.maxY)+" m"])}
 else if(mode==="waves"){sub="You reached wave "+wave+(grind?" (Grinding Mode)":"");st.push(["Wave",wave],["Kills",kills]);b=0}
-else{const used=RANGE_SHOTS-Math.max(0,rs),acc=used?rHit/used:0,fin=Math.round(myS*(.75+acc*.5));b=Math.min(8,Math.floor(fin/16));qAdd("range",myS,1);sub=used>=RANGE_SHOTS?"Out of ammo. Final score "+fin:"Run ended early. Final score "+fin;st.push(["Final score",fin],["Target points",myS],["Accuracy",Math.round(acc*100)+"%"],["Shots hit",rHit+" / "+used],["Best streak",rBest],["Reward",b+" coins"])}
+else{const used=RANGE_SHOTS-Math.max(0,rs),acc=used?rHit/used:0,fin=Math.round(myS*(.75+acc*.5));msFin=fin;b=Math.min(8,Math.floor(fin/16));qAdd("range",myS,1);sub=used>=RANGE_SHOTS?"Out of ammo. Final score "+fin:"Run ended early. Final score "+fin;st.push(["Final score",fin],["Target points",myS],["Accuracy",Math.round(acc*100)+"%"],["Shots hit",rHit+" / "+used],["Best streak",rBest],["Reward",b+" coins"])}
 S.coins+=b;if(b>0)qAdd("coin",b);const bx=bpDaily(((win?130:70)+(mode==="waves"?wave*10:0)+Math.min(150,kills*4))*(mode==="tut"?.3:1)*(mode==="waves"?LV.bpMul():1));st.push(["Battle Pass XP","+"+bx.xp+(bx.boost?" (daily boost)":"")]);addBP(bx.xp);sv();
+if(!PT.on&&!grind&&!CustomBattle.active)msRecord(mode,mode==="waves"?wave:mode==="range"?msFin:mode==="parkour"?PK.st.gems:myS,S.coins-msC0),sv(); // lobby tiles (S.ms): one run per finished solo match
 window.ArenaAccount?.finishMatch({mode,kills,wave,win,dev:grind||PT.on});
 endCard({title:mode==="waves"||mode==="range"?"Run complete":mode==="parkour"?"Course complete":win?"Victory":"Defeat",sub,stats:st,coins:b,win:mode==="waves"||mode==="range"?null:win,again:PT.on&&PT.online?"":grind?"grind":mode});
 snd(win||mode==="waves"||mode==="range"?"win":"lose")}
@@ -664,13 +665,19 @@ if(i%2===0)snd("kill",.7+.1*i);
 setTimeout(()=>{document.body.classList.add("shk");setTimeout(()=>document.body.classList.remove("shk"),700);flashScreen("#ffd24a")},200);
 setTimeout(()=>{Fx.burst({x:p.x,y:2.5,z:p.z},0xffffff,55,12,.16,4,40);ringFx(p.x,p.z,14,0xffd24a,2.2)},900);
 S.coins+=Math.round((15+wave*2)*LV.coinMul());addBP(Math.round((e.corr?150+wave*3:80+Math.floor(wave*2.4))*LV.bpMul()));spawnMinions(p.x,p.z,Math.max(3,Math.round(12*mdf().mn)),2.2,.14,e.lvDef?e.lvDef.minionK:0)}
-function bossHud(){const b=E.find(x=>x.boss);if(!b){if(bossEl)bossEl.style.display="none";return}
-if(!bossEl){bossEl=document.createElement("div");bossEl.id="bossbar";bossEl.innerHTML='<div class="bn"></div><div class="bt"><i class="bl"></i><i class="bf"></i><u style="left:25%"></u><u style="left:50%"></u><u style="left:75%"></u></div><div class="bp"><s></s><s></s><s></s><s></s></div>';document.body.appendChild(bossEl)}
-const f=clamp(b.hp/b.hpMax,0,1),mins=E.filter(x=>x!==b&&x.t==="mon"&&x.minion&&x.hp>0).length;
-bossEl.style.display="block";bossEl.querySelector(".bn").textContent=b.name+(mins?"  ·  CLEAR MINIONS ("+mins+")":(b.stun>0?"  ·  STUNNED":""));
-bossEl.querySelector(".bf").style.width=f*100+"%";bossLag+=(f-bossLag)*.04;if(bossLag<f)bossLag=f;bossEl.querySelector(".bl").style.width=bossLag*100+"%";
-bossEl.classList.toggle("sum",b.stun>0);bossEl.querySelectorAll(".bp s").forEach((x,i)=>x.classList.toggle("on",i>=b.stage))}
-setInterval(()=>{if(bossEl&&(mode!=="waves"||state!=="play"))bossEl.style.display="none"},300);
+// Task 7: the boss bar. Bars are full-width fills moved with translateX (--f is the fraction); every write below happens only when its value changed.
+let bossShown=false;
+function bossHud(){const b=E.find(x=>x.boss);if(!b){if(bossEl&&bossShown){bossShown=false;bossEl.style.display="none"}return}
+if(!bossEl){bossEl=document.createElement("div");bossEl.id="bossbar";bossEl.innerHTML='<div class="bh"><span class="bn"></span><span class="bx"></span></div><div class="bt"><i class="bl"></i><i class="bf"></i><u style="left:25%"></u><u style="left:50%"></u><u style="left:75%"></u></div><div class="bp"><s></s><s></s><s></s><s></s></div>';document.body.appendChild(bossEl);bossEl._q={bn:bossEl.querySelector(".bn"),bx:bossEl.querySelector(".bx"),bf:bossEl.querySelector(".bf"),bl:bossEl.querySelector(".bl"),pips:bossEl.querySelectorAll(".bp s")}}
+const q=bossEl._q,f=clamp(b.hp/b.hpMax,0,1),mins=E.filter(x=>x!==b&&x.t==="mon"&&x.minion&&x.hp>0).length;
+if(!bossShown){bossShown=true;bossEl.style.display="block";hudFx(bossEl,"in","in2")}
+const nm=b.name+(mins?"  ·  CLEAR MINIONS ("+mins+")":(b.stun>0?"  ·  STUNNED":""));if(q._n!==nm){q._n=nm;q.bn.textContent=nm}
+const ln=HudPure.bossLine(b.hp,b.hpMax);if(q._x!==ln){q._x=ln;q.bx.textContent=ln}
+bossLag+=(f-bossLag)*.04;if(bossLag<f)bossLag=f;
+const fs=f.toFixed(4),ls=bossLag.toFixed(4);if(q._f!==fs){q._f=fs;q.bf.style.setProperty("--f",fs)}if(q._l!==ls){q._l=ls;q.bl.style.setProperty("--f",ls)}
+const sm=b.stun>0;if(q._s!==sm){q._s=sm;bossEl.classList.toggle("sum",sm)}
+if(q._st!==b.stage){q._st=b.stage;q.pips.forEach((x,i)=>x.classList.toggle("on",i>=b.stage))}}
+setInterval(()=>{if(bossEl&&bossShown&&(mode!=="waves"||state!=="play")){bossShown=false;bossEl.style.display="none"}},300);
 function addXP(n){
 if(mode!=="waves"||state!=="play")return;
 xp+=n;flash("+"+n+" XP",500);snd("xp",.35,1+Math.min(.5,xp/Math.max(1,xpNeed)*.5));

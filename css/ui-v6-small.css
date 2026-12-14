@@ -1,0 +1,195 @@
+/* phone and tablet layout for the lobby and the shop (loaded after ui-v6.css) */
+
+/* ---------- shop on a phone: width 760 or less, or a phone on its side (height 500 or less) ----------
+   one scrolling flow, the right panel docks to the bottom as a sheet; tablets keep the desktop panel (the touch-size rules stay in ui-v6.css) */
+@media (max-width:760px),(max-height:500px){
+html.mobile-ui #pg[data-pg="shop"] .sh-b{padding:12px 12px 0}
+html.mobile-ui .shp{gap:12px}
+html.mobile-ui .shp-head{flex-wrap:wrap;align-items:center;gap:8px}
+html.mobile-ui .shp-hl{flex:1;min-width:0}
+html.mobile-ui .shp-chips{justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;gap:8px;padding-right:24px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+html.mobile-ui .shp-chips::-webkit-scrollbar{display:none}
+html.mobile-ui .shp-cats,html.mobile-ui .shp-flt{flex:none;margin-left:0}
+html.mobile-ui .shp-flt{padding-left:8px;border-left:1px solid rgba(255,255,255,.14)}
+html.mobile-ui .shp-body{display:contents} /* the docked panel is then a child of .shp, so its sticky range is the whole page and not just the grid's own box */
+html.mobile-ui .shp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html.mobile-ui .shc{min-height:168px;padding:10px 10px 0}
+html.mobile-ui .shc-pv,html.mobile-ui .shc .th{height:68px}
+html.mobile-ui .shc-n{margin-top:8px;font-size:18px}
+html.mobile-ui .shc-st{margin:auto -10px 0;height:44px;font-size:15px}
+html.mobile-ui .shp-coll{min-height:24px}
+html.mobile-ui .shp-cap{max-width:none;flex:none}
+html.mobile-ui .shp-side{position:sticky;bottom:0;top:auto;z-index:3;width:auto;max-height:68dvh;min-height:0;margin:12px -12px 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));gap:10px;border-radius:20px 20px 0 0;background:#1a1812;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 -10px 30px rgba(0,0,0,.4)}
+html.mobile-ui .shp-top{grid-template-columns:64px minmax(0,1fr) 44px;grid-template-areas:"pv hd heart";gap:12px;align-items:center}
+html.mobile-ui .shp-pvw{height:52px;border-radius:10px}
+html.mobile-ui .shp-art .gly{width:36px;height:36px}
+html.mobile-ui .shp-name{font-size:20px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.mobile-ui .shp-more{display:none}
+html.mobile-ui .shp.more .shp-more{display:flex}
+html.mobile-ui .shp-scroll{flex:0 1 auto}
+html.mobile-ui .shp .shp-mt{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;height:48px;min-height:48px;padding:0 14px;border-radius:24px;border:0;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
+html.mobile-ui .shp-mt .ic{width:16px;height:16px;transform:rotate(180deg)}
+html.mobile-ui .shp.more .shp-mt .ic{transform:none}
+html.mobile-ui .shp-empty{padding:4px}
+/* the sheet: a new pick slides it in again, and Details opens its extra rows the same way: opacity and translateY, 220 ms, a restart (not a queue) when the pick changes again.
+   Off under reduced motion and on Low and Potato (body.lite) */
+@media (prefers-reduced-motion:no-preference){
+body:not(.lite) .shp-side.pop,body:not(.lite) .shp.more .shp-more{animation:shsheet var(--dur-2) var(--ease-in-out) backwards}
+}
+@keyframes shsheet{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media (max-height:500px){
+html.mobile-ui .shp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+html.mobile-ui .shp-side{flex-direction:row;align-items:center;gap:10px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px))}
+html.mobile-ui .shp-side .shp-scroll{flex:1;min-width:0}
+html.mobile-ui .shp-side .shp-foot{flex:0 1 auto;flex-direction:row;align-items:center}
+html.mobile-ui .shp.more .shp-side{flex-direction:column;align-items:stretch;max-height:60dvh}
+html.mobile-ui .shp.more .shp-side .shp-foot{flex-direction:row}
+html.mobile-ui .shp .shp-q small{display:none}
+html.mobile-ui .shp-side .shp-q{width:auto;flex:none}
+html.mobile-ui .shp-side .shp-q .b{flex:none}
+html.mobile-ui .shp .shp-buy{min-width:150px}
+html.mobile-ui .shp-top{grid-template-columns:56px minmax(0,1fr) 44px}
+html.mobile-ui .shp-pvw{height:48px}
+}
+@media (max-width:560px){
+html.mobile-ui .shp .shtabs .gly,html.mobile-ui .shp .shtabs em,html.mobile-ui .shp-wlt{display:none}
+html.mobile-ui .shp .shtabs .b{padding:0 10px;flex:1}
+html.mobile-ui .shp .shtabs{width:auto;flex:1}
+html.mobile-ui .shp .shp-wl{padding:0 14px}
+}
+@media (max-height:500px){
+html.mobile-ui #pg[data-pg="shop"] .sh-h h2{display:none}
+html.mobile-ui #pg[data-pg="shop"] .sh-h{padding:4px 10px}
+html.mobile-ui #pg[data-pg="shop"] .sh-b{padding-top:8px}
+html.mobile-ui .shp{gap:8px}
+}
+}
+
+/* ---------- touch and scroll basics (every size) ---------- */
+/* the bar is solid on touch devices: content scrolls under it, and a half-clear bar let the second row of tabs show it through */
+html.mobile-ui #topbar{background:rgba(21,19,15,.985)}
+/* top bar buttons are 44 px or more on touch devices at every width (tablets included) */
+html.mobile-ui #topbar .tb-logo{min-width:44px;justify-content:center}
+html.mobile-ui #topbar .tb-gear{width:44px;height:44px}
+html.mobile-ui #topbar .tb-chip{min-height:44px}
+/* scroll regions keep their scrolling to themselves (no chaining into the page behind) */
+#lobby,#pgb,.lb-list,.lm-scroll,.shp-scroll,.shp-side{overscroll-behavior:contain}
+/* pad glyphs: the Enter tags on PLAY and Buy read A after a pad press (html.pad, set by js/10e-menu-nav.js) */
+html.pad .mc-key,html.pad .shp-key{font-size:0}
+html.pad .mc-key::after,html.pad .shp-key::after{content:"A";font-size:13px}
+/* the focus ring stays visible after a pad press (a pad sends no key event, so :focus-visible may not match) */
+html.pad #topbar :focus,html.pad #lobby :focus,html.pad #pg :focus{outline:2px solid var(--ac);outline-offset:3px}
+/* the hint for left/right only shows while the picked mode has a difficulty row */
+#lobby:has(#o-df.hid) .kh-i[data-h="df"]{display:none}
+
+/* ---------- lobby: the PLAY bar and what it covers ---------- */
+/* The sticky PLAY bar is --bar tall (84 px on a roomy desktop or tablet, 64 px on a short window and on every phone) and floats --lpb above the bottom of the scroller;
+   the top bar covers the top of the scroller. A control that scrolls into view or takes focus stops clear of both (scroll-padding). On desktop the scroller itself ends at the
+   hint bar (css/ui-v6.css), so --lpb is a plain 12 px there; on touch it is 12 px plus the safe area (--sab) */
+#lobby{--lpb:12px;--bar:84px;--sab:0px;scroll-padding-top:calc(var(--tb-h) + 12px + env(safe-area-inset-top,0px));scroll-padding-bottom:calc(var(--lpb) + var(--bar) + var(--sab) + 12px)}
+html.mobile-ui #lobby{--sab:env(safe-area-inset-bottom,0px)}
+@media (max-height:759px),(max-width:760px){#lobby{--bar:64px}}
+@media (max-height:500px){#lobby{scroll-padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}}
+/* tablet (761 to 1180): PLAY sticks to the bottom of the card as it does on a phone */
+@media (min-width:761px) and (max-width:1180px) and (min-height:501px){
+.mc-act{position:sticky;bottom:0;z-index:3;margin:12px -28px -34px;padding:10px 28px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(21,19,15,0),rgba(21,19,15,.9) 30%);border-radius:0 0 26px 26px}
+#lobby .mc-play{flex:1 1 auto;min-width:0}
+.mc-act{flex-wrap:nowrap;gap:12px}
+#lobby .mc-host{flex:none}
+}
+/* phone, portrait: the four difficulty pills sit two by two (Nightmare no longer wraps under the PLAY bar); other rows share the width */
+@media (max-width:760px){
+/* the sticky bar is one row: PLAY takes the width and "Host a server" shrinks to a globe button (name in aria-label and title) */
+.mc-act{flex-wrap:nowrap;gap:10px}
+#lobby .mc-host{flex:none;width:48px;height:48px;min-height:48px;padding:0;justify-content:center}
+#lobby .mc-play{height:48px;min-height:48px;padding:0 14px;gap:8px;font-size:22px}
+#lobby .mc-play.long{font-size:15px}
+#lobby .mc-host span{font-size:0}
+#gotxt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lobby .mc-body .seg .b{flex:1 1 0;min-width:0;padding:0 8px}
+#lobby #sg-df{display:grid;grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+#lobby #sg-df .b{flex:none}
+}
+
+/* ---------- shop on a tablet (761 and up, not a phone on its side): the chip rows wrap instead of running into each other ---------- */
+@media (min-width:761px) and (min-height:501px){
+.shp-chips{flex-wrap:wrap;row-gap:8px}
+.shp-cats,.shp-flt{flex-wrap:wrap;row-gap:8px}
+.shp-chips .b{flex:none} /* a chip keeps its text: the row wraps instead of squeezing the labels (Backgrounds 1/43 ran out of its chip at 901) */
+.shp-side{max-height:min(580px,calc(100dvh - 372px))} /* the second chip row pushes the panel down 52 px */
+}
+
+/* the Report launcher keeps its look without its own backdrop blur on the lobby and the pages (it counted as a third blur in the lobby and a second in the shop) */
+body.ui-bar .report-launcher{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(21,19,15,.88)}
+
+/* narrow side panel (761 to 1100): the long Buy label ("Buy and equip · 400" and the Enter tag) fits its button instead of running 7 px into the padding */
+@media (min-width:761px) and (max-width:1100px) and (min-height:501px){
+.shp .shp-buy{font-size:16px;gap:8px;padding:0 12px}
+}
+
+/* ---------- desktop (over 1180 px wide): PLAY sticks to the bottom of the mode card as it does on tablets and phones, so it is on screen in every mode and on short windows (1366x657, Party, Parkour). The scroller ends at the key-hint bar, so the pinned bar sits just above it ---------- */
+@media (min-width:1181px) and (min-height:501px){
+.mc-act{position:sticky;bottom:0;z-index:3;flex-wrap:nowrap;margin:12px -40px -34px;padding:10px 40px;background:linear-gradient(180deg,rgba(21,19,15,0),rgba(21,19,15,.9) 30%);border-radius:0 0 26px 26px}
+#lobby .mc-play{flex:1 1 auto;min-width:0}
+#lobby .mc-host{flex:none}
+}
+
+/* toasts (for example "Update ready, reload to apply") sit under the top bar, not over its tabs */
+body.ui-bar #toasts{top:calc(var(--tb-h) + 10px + env(safe-area-inset-top,0px))}
+
+/* desktop and tablet side panel: content cut by the bottom of its scroll box fades out instead of being sliced mid-line (the end of the scroll keeps 24 px of clear space) */
+html:not(.mobile-ui) .shp-side .shp-scroll{padding-bottom:24px;-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 24px),transparent)}
+
+/* short desktop windows (under 780 px high): the side panel drops the big preview and tightens up so the name, the description and every control stay in view (the card on the left already shows the picture) */
+@media (min-width:761px) and (min-height:501px) and (max-height:780px) and (pointer:fine){
+.shp-side .shp-pvw{display:none}
+.shp-side{padding:16px;gap:10px}
+.shp-side .shp-foot{gap:6px}
+.shp-side .shp-q small{display:none} /* the group keeps its aria-label "Open at once" */
+.shp-side .shp-q .b{height:34px;min-height:34px}
+.shp-side .shp-opts .seg .b{height:36px;min-height:36px}
+.shp-side .shp-buy{height:48px;min-height:48px}
+}
+
+
+/* ---------- Task 3: lobby on short windows and phones (docs/superpowers/specs/2026-12-13-ui-phase-b-design.md section 2) ----------
+   One rule: at scroll 0 no control of the mode card is partly under the sticky PLAY bar, and every control scrolls clear of it. The choices of the picked mode sit above the bar. */
+/* short windows (under 760 px high), not a phone on its side: the sticky bar is 64 px, the description is one line, the banner holds its note in the corner */
+@media (min-width:761px) and (min-height:501px) and (max-height:759px){
+.mc-act{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+#lobby .mc-play{height:48px;min-height:48px;font-size:20px}
+#lobby .mc-play.long{font-size:16px}
+#lobby .mc-host{height:48px;min-height:48px;padding:0 20px}
+.mc-body{padding-top:14px}
+.mc-kick{display:none} /* "Selected mode" repeats the card's own label; the name below it says the same */
+.mc-name{margin-top:14px}
+.mc-head .mc-note{top:8px;font-size:12px;line-height:1.25}
+.mc-title{bottom:12px}
+.mc-arr{bottom:12px}
+#lobby .mc-body .opts{margin-top:10px;gap:6px}
+}
+@media (min-width:1181px) and (min-height:501px) and (max-height:759px){.mc-name{font-size:46px}}
+@media (min-height:501px) and (max-height:759px){
+#lobby .minfo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-clamp:1;overflow:hidden}
+}
+/* phones in portrait (touch): the mode chips come first, then the card with its choices and PLAY, then Join with code, Custom gamemodes and the help links in a panel of their own.
+   The panel is out of the way of the first screen, so Solo/Party, the difficulty pills and PLAY all fit on 390x844 and 375x667. The two solid panels take over the look of the list panel */
+@media (max-width:760px){
+html.mobile-ui .lb-list{display:contents}
+html.mobile-ui .lm-scroll,html.mobile-ui .lb-foot{box-sizing:border-box;border:1px solid var(--rim);border-radius:var(--r-panel);background:var(--glass-solid);box-shadow:inset 0 1px 0 var(--rim-top),0 12px 30px rgba(0,0,0,.3)}
+html.mobile-ui .lm-scroll{order:1;padding:10px}
+html.mobile-ui .lb-card{order:2}
+html.mobile-ui .lb-foot{order:3;margin:0;padding:12px 14px 4px;border-top:1px solid var(--rim)}
+html.mobile-ui .lb-side{order:4}
+html.mobile-ui #lobby .lm{height:52px}
+.mc-kick{display:none}
+.mc-head .mc-note{top:8px;font-size:12px;line-height:1.25}
+.mc-title{bottom:12px}
+.mc-arr{bottom:12px}
+.mc-name{margin-top:12px}
+.mc-body{padding-top:14px}
+#lobby .mc-body .opts{margin-top:14px}
+.mc-act{padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px))}
+}
+/* the sticky bar sits flush with the bottom of what the scroller shows (below the 12 px of padding the content ends with), so nothing of a control peeks out under it */
+.mc-act{bottom:calc(-1 * (var(--lpb) + var(--sab)))}

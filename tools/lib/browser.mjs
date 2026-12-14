@@ -9,7 +9,7 @@ import { chromium } from "playwright-core";
 import { startPagesServer } from "./pagesserver.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".woff2": "font/woff2" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".woff2": "font/woff2" };
 
 export function serve() {
   return new Promise(res => {
@@ -42,8 +42,11 @@ export async function launch(opts = {}) {
 
 // settings written into the save before the game loads: no tutorial prompt, fixed tier, Auto off
 // mobile: true opens a touch phone (coarse pointer, touch events, ?touch=1), so the touch controls and phone layout are built
+// throttle: slow the page's CPU this many times (Chrome DevTools Protocol), to stand in for a slow CI runner
+// realLock: model the real browser's mouse lock, which is granted and released a few ms AFTER the request (the system-Chrome stub below never grants one).
+//   The GitHub Actions Chromium does grant it, so a pause during play is followed by a late "lock lost" event; this reproduces that on a Mac.
 // dir: a folder made by tools/build-site.mjs (what the deploy publishes) is served at /ArenaStrike/ instead of the source tree
-export async function openGame({ tier = 1, width = 1280, height = 720, seed = 1234, extra = {}, mobile = false, dir = null } = {}) {
+export async function openGame({ tier = 1, width = 1280, height = 720, seed = 1234, extra = {}, mobile = false, dir = null, throttle = 1, realLock = false } = {}) {
   let url, stop;
   if (dir) {
     if (!fs.existsSync(path.join(dir, "index.html"))) throw new Error(`openGame: ${path.resolve(dir)} has no index.html (build one with: node tools/build-site.mjs --out <folder> --sha <commit>)`);
@@ -52,9 +55,16 @@ export async function openGame({ tier = 1, width = 1280, height = 720, seed = 12
   } else { const s = await serve(); url = s.url; stop = () => s.srv.close(); }
   const browser = await launch({ headless: true, args: launchArgs() });
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, ...(mobile ? { isMobile: true, hasTouch: true } : {}) });
+  if (throttle > 1) { page.__cpuThrottle = await page.context().newCDPSession(page); await page.__cpuThrottle.send("Emulation.setCPUThrottlingRate", { rate: throttle }); } // the session is kept on the page so it is not collected
   const errors = [];
   // regular Chrome refuses mouse lock without a real click, and the game pauses when a lock fails; pretend it worked
   if (browser.__systemChrome) await page.addInitScript(() => { Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
+  if (realLock) await page.addInitScript(() => {
+    let el = null; const fire = () => document.dispatchEvent(new Event("pointerlockchange"));
+    Object.defineProperty(Document.prototype, "pointerLockElement", { get: () => el, configurable: true });
+    Element.prototype.requestPointerLock = function () { setTimeout(() => { if (el !== this) { el = this; fire(); } }, 4); return Promise.resolve(); };
+    Document.prototype.exitPointerLock = function () { setTimeout(() => { if (el) { el = null; fire(); } }, 4); };
+  });
   page.on("pageerror", e => errors.push("pageerror: " + (e.stack || e.message || e)));
   page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
   await page.addInitScript(({ tier, seed, extra }) => {

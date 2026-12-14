@@ -1,25 +1,35 @@
 #!/usr/bin/env node
-// npm run shots                     render every map x view x tier into shots/current and compare with shots/baseline
+// npm run shots                     render every map x view x tier AND the lobby/shop scenes of tools/lib/ui-scenes.mjs into shots/current and compare with shots/baseline
 // npm run shots -- --approve        accept the current pictures as the new baseline
 // npm run shots -- --maps meadow,lv:hollow --views eye,ground --tiers 0,4    render a subset
-// npm run shots -- --quick          one view per map (eye), Ultra and Potato only
+// npm run shots -- --quick          one view per map (eye), Ultra and Potato only, and of the UI scenes only the lobby and the shop at 1440x900
+// npm run shots -- --world          world pictures only (no UI scenes; so does choosing --maps, --views or --tiers)
+// npm run shots -- --ui             UI scenes only (shots/current/ui_<scene>.png); -- --ui --scenes page-,wishlist renders the scenes whose name contains one of those words
+// npm run shots -- --ui --approve-ui    accept only the ui_* pictures as the baseline (the before/after set for the UI rebuild)
 // Writes shots/report.html (baseline | current | difference, most-changed first). Exit code 1 when a picture changed
 // more than the threshold (default 1.5% of pixels) or the page logged an error.
 import fs from "node:fs";
 import path from "node:path";
 import { openGame, freezeLoop, ROOT, launch } from "./lib/browser.mjs";
 import { VIEWS, MAPS, TIER_NAMES, renderView } from "./lib/scene.mjs";
+import { SCENES } from "./lib/ui-scenes.mjs";
 
 const argv = process.argv.slice(2);
-const opt = k => { const i = argv.indexOf("--" + k); return i < 0 ? null : argv[i + 1]; };
+const opt = k => { const e = argv.find(a => a.startsWith("--" + k + "=")); if (e) return e.slice(k.length + 3); const i = argv.indexOf("--" + k); return i < 0 ? null : argv[i + 1]; }; // --k value and --k=value
 const has = k => argv.includes("--" + k);
-const quick = has("quick");
+const quick = has("quick"), uiOnly = has("ui"), worldOnly = has("world") || (!has("ui") && (has("maps") || has("views") || has("tiers")));
 const maps = (opt("maps") || [...MAPS.outdoor, ...MAPS.levels].join(",")).split(",");
 const views = (opt("views") || (quick ? "eye" : Object.keys(VIEWS).join(","))).split(",");
 const tiers = (opt("tiers") || "0,4").split(",").map(Number);
 const threshold = +(opt("threshold") || 1.5);
 const DIR = path.join(ROOT, "shots"), CUR = path.join(DIR, "current"), BASE = path.join(DIR, "baseline");
 
+if (has("approve-ui")) {
+  if (!fs.existsSync(CUR)) { console.error("No shots/current yet. Run npm run shots -- --ui first."); process.exit(1); }
+  fs.mkdirSync(BASE, { recursive: true });
+  let n = 0; for (const f of fs.readdirSync(CUR).filter(f => f.startsWith("ui_"))) { fs.copyFileSync(path.join(CUR, f), path.join(BASE, f)); n++; }
+  console.log(`Approved ${n} ui pictures as the new baseline.`); process.exit(0);
+}
 if (has("approve")) {
   if (!fs.existsSync(CUR)) { console.error("No shots/current yet. Run npm run shots first."); process.exit(1); }
   fs.mkdirSync(BASE, { recursive: true });
@@ -30,8 +40,40 @@ if (has("approve")) {
 fs.mkdirSync(CUR, { recursive: true });
 const t0 = Date.now();
 const names = [];
+const sc0 = l => `${l[0].viewport.w}x${l[0].viewport.h} tier ${l[0].tier}`;
 const errors = [];
-for (const tier of tiers) {
+if (!worldOnly) {
+  // lobby and shop scenes: one game per viewport/phone/tier group, one picture per scene
+  const only = opt("scenes") ? opt("scenes").split(",") : quick && !uiOnly ? ["lobby_1440x900", "shop-items_1440x900"] : null;
+  const groups = new Map();
+  for (const sc of SCENES.filter(sc => !only || only.some(o => sc.name.includes(o)))) {
+    const k = `${sc.viewport.w}x${sc.viewport.h}:${sc.mobile}:${sc.tier}:${!!sc.transparency}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(sc);
+  }
+  for (const list of groups.values()) {
+    const { viewport, mobile, tier } = list[0];
+    const g = await openGame({ tier, width: viewport.w, height: viewport.h, mobile });
+    if (list[0].transparency) { // prefers-reduced-transparency: reduce (CDP media emulation)
+      const c = await g.page.context().newCDPSession(g.page);
+      await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+    }
+    let frozen = false;
+    for (const sc of list) {
+      const name = `ui_${sc.name}.png`;
+      try {
+        await sc.setup(g.page);
+        await g.page.waitForTimeout(1100); // the world draws a few frames and the 520 ms entrance finishes
+        if (!frozen) { await freezeLoop(g.page); frozen = true; }
+        await g.page.screenshot({ path: path.join(CUR, name) });
+        names.push(name);
+      } catch (e) { errors.push(`${name}: ${e.message.split("\n")[0]}`); }
+    }
+    errors.push(...g.errors.map(e => `[${sc0(list)}] ${e}`));
+    await g.close();
+  }
+}
+if (!uiOnly) for (const tier of tiers) {
   const g = await openGame({ tier });
   await freezeLoop(g.page);
   for (const map of maps) for (const view of views) {

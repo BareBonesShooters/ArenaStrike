@@ -1,3 +1,7 @@
 /* Outfit, the game's main font, served from this site (no Google Fonts: some school and office filters block outside hosts).
    One variable-font file (latin subset) covers every weight the game uses, 400 to 800. Licence: css/fonts/OFL-Outfit.txt. */
 @font-face{font-family:Outfit;font-style:normal;font-weight:400 800;font-display:swap;src:url("fonts/outfit-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* Bungee, the display face of the v6 UI (mode names, big numbers, PLAY). Served from this site; licence: css/Bungee-LICENSE.txt. */
+@font-face{font-family:Bungee;font-style:normal;font-weight:400;font-display:swap;src:url("Bungee-Regular.ttf") format("truetype")}
+/* Barlow Condensed 700 (latin), the caps face of the v6 UI: small labels, key hints, shop card names. Licence: css/Barlow-LICENSE.txt (same Barlow project, SIL OFL 1.1). */
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/barlow-condensed-700-latin.woff2") format("woff2")}

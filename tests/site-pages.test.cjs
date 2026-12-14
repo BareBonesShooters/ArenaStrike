@@ -150,20 +150,25 @@ for (const f of PAGES) {
   });
 }
 
-test("privacy.html is drafted from what the code stores, and flags what only the owner can confirm", () => {
+test("privacy.html says what the code stores and sends, and claims nothing the repo cannot prove", () => {
   const html = read("privacy.html"), t = text(html).toLowerCase();
   for (const word of ["account email", "saves", "leaderboard names", "bug reports", "peerjs", "network address", "this device"]) assert.ok(t.includes(word), "privacy.html does not mention " + word);
-  assert.match(html, /\[owner to confirm\]/);
-  const markers = [...html.matchAll(/\[owner to confirm\]/g)].length;
-  assert.ok(markers >= 3, "age, retention and deletion wording stays flagged; found " + markers);
+  assert.ok(!/\[owner to confirm\]/.test(html), "the owner answered every open item (2026-12-13); no marker left");
   assert.ok(/<h2[^>]*>[^<]*(age|children)/i.test(html), "a visible section for age and child privacy");
+  assert.match(t, /aged 13 or older \(the age line in us law\), or 16 or older where the player lives in the european union/);
+  assert.match(t, /if we learn that a player below that age has an account, the account and its data will be removed/);
+  assert.match(t, /complain to your national data protection authority/);
+  assert.match(t, /the controller of the data described here/);
+  assert.ok(/<h2[^>]*>\s*your rights/i.test(html), "a visible section for the data-protection rights");
+  assert.match(t, /does not ask for your age and does not check it/);
+  assert.match(t, /kept until the player asks for them to be removed/);
+  assert.match(t, /github's own privacy statement applies/);
   assert.ok(!/we (do not|never) (collect|store) any/i.test(html), "no blanket claim the code does not prove");
-  // what the server decides or stores cannot be proven from this repo (no SQL in it): the page says what the game sends, and flags the rest
+  // what the server decides or stores cannot be proven from this repo (no SQL in it): the page says what the game sends and nothing more
   assert.ok(!/shown publicly only for/i.test(t), "no 'only' claim about who the rankings list");
   assert.match(t, /account service decides who is listed/);
-  assert.match(t, /that only players who ticked the box appear \[owner to confirm\]|\[owner to confirm\] that only players who ticked the box appear/);
   assert.ok(!/linked to (their|the) account|not to a name/i.test(t), "no claim about how the server links a report");
-  assert.match(t, /what the service stores with each report and who can read it/);
+  assert.match(t, /does not describe how the account service stores reports or who can read them/);
   assert.match(t, /a guest who opens report a problem, the rankings or the community-level list does reach the account service/);
   assert.ok(!/\b(ltd|llc|inc\.|gmbh)\b/i.test(t), "no invented company name");
 });

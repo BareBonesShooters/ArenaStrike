@@ -3,5 +3,5 @@
   "url": "https://barebonesshooters.github.io/ArenaStrike/",
   "issuesUrl": "https://github.com/BareBonesShooters/ArenaStrike/issues",
   "publicPages": false,
-  "include": ["index.html", "connect.html", "site.webmanifest", "arena-logo.svg", "preview-image.png", "sw.js", "css", "js", "icons", "vendor"]
+  "include": ["index.html", "connect.html", "site.webmanifest", "arena-logo.svg", "preview-image.png", "sw.js", "css", "js", "icons", "assets", "vendor"]
 }

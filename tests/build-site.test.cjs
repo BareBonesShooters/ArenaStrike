@@ -49,16 +49,16 @@ function fixture(over = {}) {
   return src;
 }
 
-test("precache.json lists every css, js, vendor and icons file plus connect.html and site.webmanifest, never index.html or itself", () => {
+test("precache.json lists every css, js, vendor, icons and assets file plus connect.html and site.webmanifest, never index.html or itself", () => {
   const { out, result } = real;
   const list = JSON.parse(fs.readFileSync(path.join(out, "precache.json"), "utf8"));
   assert.equal(list.version, SHA, "the version is the sha it was built from");
   assert.equal(result.version, SHA);
-  const want = [...["css", "js", "vendor", "icons"].flatMap(shipped), "connect.html", "site.webmanifest"].sort();
+  const want = [...["css", "js", "vendor", "icons", "assets"].flatMap(shipped), "connect.html", "site.webmanifest"].sort();
   assert.deepEqual([...list.urls].sort(), want);
   for (const u of list.urls) { assert.ok(!u.startsWith("/") && !/^[a-z]+:/.test(u), "relative URL: " + u); assert.ok(fs.existsSync(path.join(out, u)), "shipped: " + u); }
   assert.ok(!list.urls.includes("index.html") && !list.urls.includes("precache.json"));
-  for (const u of ["js/supabase-config.js", "js/vendor/supabase-2.118.0.js", "css/fonts/outfit-latin.woff2", "vendor/three-0.187.0/three.module.js", "icons/icon-512.png", "js/00b-boot.js"]) assert.ok(list.urls.includes(u), u + " is precached");
+  for (const u of ["js/supabase-config.js", "js/vendor/supabase-2.118.0.js", "css/fonts/outfit-latin.woff2", "vendor/three-0.187.0/three.module.js", "icons/icon-512.png", "assets/maps/lv-hollow.webp", "js/00b-boot.js"]) assert.ok(list.urls.includes(u), u + " is precached");
   assert.ok(result.files.includes("precache.json") && result.files.includes("index.html") && result.files.includes("sw.js"), "files lists everything written");
   assert.deepEqual([...result.files].sort(), walk(out), "files is exactly what is in the output folder");
 });
@@ -77,7 +77,7 @@ test("the output is what the old workflow produced: the same cp, then the same s
     const sh = (cmd, args) => { const r = spawnSync(cmd, args, { cwd: ROOT, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
     // the steps of the old "Copy game files" step, verbatim
     sh("cp", ["index.html", "connect.html", "site.webmanifest", "arena-logo.svg", "preview-image.png", "sw.js", old]);
-    sh("cp", ["-r", "css", "js", "icons", "vendor", old]);
+    sh("cp", ["-r", "css", "js", "icons", "assets", "vendor", old]);
     const expr = `s#(href|src)="((css|js)/[^"?]+\\.(css|js))"#\\1="\\2?v=${STAMP}"#g`;
     const sed = spawnSync("sed", ["-E", expr, path.join(old, "index.html")], { encoding: "utf8", maxBuffer: 64 << 20 });
     assert.equal(sed.status, 0, sed.stderr);

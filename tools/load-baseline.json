@@ -1,38 +1,29 @@
 {
  "desktop": {
-  "ttTitleMs": 782,
-  "ttPlayableMs": 1052,
-  "bytes": 1216832,
-  "requests": 73,
+  "ttTitleMs": 90,
+  "ttPlayableMs": 91,
+  "bytes": 1242496,
+  "requests": 81,
   "hosts": [
-   "127.0.0.1",
-   "cdnjs.cloudflare.com",
-   "fonts.googleapis.com",
-   "fonts.gstatic.com"
+   "127.0.0.1"
   ]
  },
  "mid": {
-  "ttTitleMs": 7950,
-  "ttPlayableMs": 8456,
-  "bytes": 1239924,
-  "requests": 73,
+  "ttTitleMs": 6559,
+  "ttPlayableMs": 6564,
+  "bytes": 1154657,
+  "requests": 81,
   "hosts": [
-   "127.0.0.1",
-   "cdnjs.cloudflare.com",
-   "fonts.googleapis.com",
-   "fonts.gstatic.com"
+   "127.0.0.1"
   ]
  },
  "low": {
-  "ttTitleMs": 15058,
-  "ttPlayableMs": 15675,
-  "bytes": 1239923,
-  "requests": 73,
+  "ttTitleMs": 13156,
+  "ttPlayableMs": 13162,
+  "bytes": 1154657,
+  "requests": 81,
   "hosts": [
-   "127.0.0.1",
-   "cdnjs.cloudflare.com",
-   "fonts.googleapis.com",
-   "fonts.gstatic.com"
+   "127.0.0.1"
   ]
  }
 }

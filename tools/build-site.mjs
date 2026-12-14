@@ -5,8 +5,8 @@
 //   2. cache-busts index.html: every local css/js URL gets ?v=<first 7 characters of the sha> (the old sed also matched inside data-src="...",
 //      which is how the injected game scripts and their preload links get the same stamp)
 //   3. stamps sw.js with the full sha (the `const VERSION = "dev"; // @build-version` line), so every deploy is a new service worker for browsers to see
-//   4. writes precache.json = { version: <sha>, urls: [...] }, the files sw.js downloads for offline play: every file under css/, js/, vendor/
-//      and icons/ plus connect.html and site.webmanifest, as URLs relative to the site. Never index.html (stamped and network-first) or precache.json itself
+//   4. writes precache.json = { version: <sha>, urls: [...] }, the files sw.js downloads for offline play: every file under css/, js/, vendor/,
+//      icons/ and assets/ (the lobby map pictures, about 320 KB, fetched after the game is playable like the rest) plus connect.html and site.webmanifest, as URLs relative to the site. Never index.html (stamped and network-first) or precache.json itself
 // It refuses to build (throws, the workflow step fails) when index.html has nothing to stamp, a page URL or import map entry names a file that is not
 // shipped, or a <link rel="preload" as="script"> href differs from the stamped data-src URL it is meant to serve (a preload that does not match is a wasted download).
 //   3b. fills in the placeholders {{SITE_URL}} and {{ISSUES_URL}} (values from site.config.json "url" and "issuesUrl") in every .html file it ships, in the same step as the
@@ -33,7 +33,7 @@ const { dataSrcScripts, linkHrefs, plainScripts, preloadProblems } = createRequi
 
 // the old workflow line: sed -i -E "s#(href|src)=\"((css|js)/[^\"?]+\.(css|js))\"#\1=\"\2?v=${V}\"#g" _site/index.html
 const STAMP = /(href|src)="((?:css|js)\/[^"?]+\.(?:css|js))"/g;
-const PRECACHE_DIRS = ["css", "js", "vendor", "icons"];
+const PRECACHE_DIRS = ["css", "js", "vendor", "icons", "assets"];
 const PRECACHE_FILES = ["connect.html", "site.webmanifest"];
 const PUBLIC_PAGES = ["about.html", "privacy.html", "contact.html"];
 const SW_VERSION = /(const VERSION = ")[^"]*(";\s*\/\/ @build-version)/;

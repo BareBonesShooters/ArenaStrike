@@ -170,30 +170,41 @@ mz(){const gn=body&&body.userData.gun;if(!gn)return null;body.updateMatrixWorld(
 head(){body.userData.head.updateWorldMatrix(true,false);return body.userData.head.getWorldPosition(new T.Vector3())}}})();
 // ---------- HUD extras: floating damage numbers, a reload ring on the crosshair, red ammo when the magazine is low, a kill feed and
 // kill-streak banner in solo play. Low and Potato (body.lite) and reduced motion show them without the motion.
+// Task 7: the numbers and effects below write the page only when a value changed, and restart an effect by swapping between two identical keyframes
+// (hudFx: class a, then b, then a), never by reading offsetWidth. css/ui-v6-hud.css holds the look; Low, Potato and reduced motion show the states without the motion.
+const hudFx=(e,a,b)=>{if(!e)return;const on=e.classList.contains(a);e.classList.remove(on?a:b);e.classList.add(on?b:a)};
+const setVar=(e,k,v)=>{const c=e._cv||(e._cv={});if(c[k]!==v){c[k]=v;e.style.setProperty(k,v)}};
+const cls=(id,n,on)=>{const e=el(id),k="_c"+n;if(e[k]!==!!on){e[k]=!!on;e.classList.toggle(n,!!on)}};
+const foeName=e=>e.name||(e.t==="bot"?(DF[diff]&&DF[diff].n)||"Bot":(()=>{try{return LV.monName(e.k)||MN[(e.k|0)%MN.length]}catch(_){return"Monster"}})());
 const HX=(()=>{
-const pool=[],v=new T.Vector3();let pi=0,ring=null,amE=null,ks=0,ban=null,banT=0;
+const pool=[],v=new T.Vector3();let pi=0,ring=null,amE=null,ks=0,ksShown=0,ban=null,banT=0,banF=0;
 // shotgun pellets and fast bursts on one enemy add into one number instead of a cloud of small ones
 function num(e,p,d,head){
 if(!p||!(d>0))return;const now=performance.now(),j=e&&e._dn;
 if(j&&now-j.t<140&&j.el.isConnected){j.sum+=d;j.t=now;j.head=j.head||head;j.el.textContent=Math.round(j.sum);if(j.head)j.el.classList.add("hs");return}
 v.set(p.x,p.y,p.z).project(cam);if(v.z>1||Math.abs(v.x)>1.1||Math.abs(v.y)>1.1)return;
-pi=(pi+1)%10;let el=pool[pi];if(!el){el=document.createElement("b");document.body.appendChild(el);pool[pi]=el}
-el.className="dn"+(head?" hs":"");el.style.left=((v.x+1)*50).toFixed(2)+"%";el.style.top=((1-v.y)*50).toFixed(2)+"%";
-el.style.setProperty("--dx",((rnd()-.5)*44).toFixed(0)+"px");el.textContent=Math.round(d);void el.offsetWidth;el.classList.add("go");
+pi=(pi+1)%10;let el=pool[pi];if(!el||!el.isConnected){el=document.createElement("b");document.body.appendChild(el);pool[pi]=el}
+el._f=!el._f;el.className="dn"+HudPure.dnClass(d,e&&e.hpMax,head)+(el._f?" go":" go2");el.style.left=((v.x+1)*50).toFixed(2)+"%";el.style.top=((1-v.y)*50).toFixed(2)+"%";
+el.style.setProperty("--dx",((rnd()-.5)*44).toFixed(0)+"px");el.textContent=Math.round(d);
 if(e)e._dn={el,sum:d,t:now,head}}
 const SOLO={3:"Killing spree",5:"Rampage",8:"Unstoppable",12:"Godlike",20:"Legendary"},HORDE={10:"Monster hunter",25:"Slayer",50:"Exterminator",100:"Legend of the horde"};
-function banner(t,sub){if(!ban){ban=document.createElement("div");ban.id="stb";document.body.appendChild(ban)}
-ban.innerHTML=esc(t)+(sub?"<small>"+esc(sub)+"</small>":"");ban.classList.remove("on");void ban.offsetWidth;ban.classList.add("on");clearTimeout(banT);banT=setTimeout(()=>ban.classList.remove("on"),1900)}
+// kind: "" kill streak, "wv" wave start, "bs" boss wave (a quick sweep over the title)
+function banner(t,sub,kind){if(!ban||!ban.isConnected){ban=document.createElement("div");ban.id="stb";document.body.appendChild(ban)}
+ban.innerHTML=esc(t)+(sub?"<small>"+esc(sub)+"</small>":"");banF=!banF;ban.className=(kind||"")+(banF?" on":" on2");clearTimeout(banT);banT=setTimeout(()=>{ban.className=""},1950)}
 function kill(e,head){
 if(PT.on)return;ks++;
-if(e.t==="bot"||e.boss||e.elite||e.champion)killFeed(S.name||"You",e.name||(e.t==="bot"?(DF[diff]&&DF[diff].n)||"Bot":"Monster"),slot===1?curKn().n:cg().n,head,true);
+{const c=el("kcf");if(c){c.children[1].textContent=HudPure.killLine(foeName(e));c.classList.toggle("hs",!!head);hudFx(c,"k1","k2")}}
+if(e.t==="bot"||e.boss||e.elite||e.champion)killFeed(S.name||"You",foeName(e),slot===1?curKn().n:cg().n,head,true);
 const t=(mode==="waves"?HORDE:SOLO)[ks];if(t)banner(t,ks+" kills without dying")}
 function frame(dt,g){
 if(P.dead>0)ks=0;
-if(!ring){const c=document.getElementById("cross");if(c){c.insertAdjacentHTML("beforeend",'<svg id="rlr" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/></svg>');ring=document.getElementById("rlr")}}
-const rl=A.rl>0&&slot===0;if(ring){ring.classList.toggle("on",rl);if(rl)ring.style.setProperty("--p",clamp(1-A.rl/(g.rl*PU.rl),0,1).toFixed(3))}
-amE=amE||document.getElementById("ammo");if(amE)amE.classList.toggle("low",slot===0&&A.rl<=0&&A.mag<=Math.max(1,Math.ceil(g.m*.25)))}
-return{num,kill,frame,banner,get streak(){return ks}}})();
+if(!ring){const c=document.getElementById("cross");if(c){c.insertAdjacentHTML("beforeend",'<svg id="rlr" viewBox="0 0 44 44" aria-hidden="true"><circle class="tr" cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18"/></svg>');ring=document.getElementById("rlr")}}
+const rl=A.rl>0&&slot===0;amE=amE||document.getElementById("ammo");
+if(ring){if(ring._on!==rl){ring._on=rl;ring.classList.toggle("on",rl)}if(rl)setVar(ring,"--p",clamp(1-A.rl/(g.rl*PU.rl),0,1).toFixed(3))}
+if(amE){cls("ammo","low",slot===0&&A.rl<=0&&A.mag<=Math.max(1,Math.ceil(g.m*.25)));cls("ammo","rl",rl);if(rl)setVar(amE,"--p",clamp(1-A.rl/(g.rl*PU.rl),0,1).toFixed(3))}
+// the streak chip: from the third kill in a row, with a small pop on each one
+if(ks!==ksShown){ksShown=ks;const t=HudPure.streakChip(ks);txt("stk",t);hide("stk",!t);if(t)hudFx(el("stk"),"pa","pb")}}
+return{num,kill,frame,banner,reset(){ks=0},get streak(){return ks}}})();
 // crosshair colour: red while the aim point is over an enemy, plus a little aim friction
 function aimProbe(){
 aimTgt=null;
@@ -276,7 +287,7 @@ if(P.dead<=0&&P.fz<=0){P.sinceHit+=dt;if(P.sinceHit>=10&&P.hp<P.max){P.hp=Math.m
 if(mode==="gg"){
 if(P.dead>0){P.dead-=dt;if(P.dead<=0)respawnPlayer()}
 else if(!E.length&&P.fz<=0){bt-=dt;if(bt<=0)spawnBot()}}}
-if(P.fz>0){P.fz-=dt;const c=Math.ceil(P.fz);if(P.fz>0&&c!==lastCount){lastCount=c;flash(String(c),500);snd("tick")}if(P.fz<=0){lastCount=0;flash("Go",600);snd("go")}}
+if(P.fz>0){P.fz-=dt;const c=Math.ceil(P.fz);if(P.fz>0&&c!==lastCount){lastCount=c;let own=false;try{own=PauseUI.count(c)}catch(e){}if(!own)flash(String(c),500);snd("tick")}if(P.fz<=0){lastCount=0;try{PauseUI.count(0)}catch(e){}flash("Go",600);snd("go")}}
 else if(rL>0){rL-=dt;if(rL<=0&&state==="play")newRound()}
 
 Radar.frame(dt);hudFrame(dt)}
@@ -289,17 +300,26 @@ function frame(dt){const t=state==="play"&&!menuOpen&&P.dead<=0&&P.hp>0&&P.hp<30
 if(k<.01&&!on)return;
 if(!el){el=document.createElement("div");el.id="lhv";el.setAttribute("aria-hidden","true");document.body.appendChild(el)}
 const nowOn=k>.01;if(nowOn!==on){on=nowOn;document.body.classList.toggle("lowhp",on)}
-el.style.setProperty("--lh",on?k.toFixed(3):"0");try{Post.lowHp(k)}catch(e){}muffle(k*.85);
+{const lv=on?k.toFixed(3):"0";if(el._lh!==lv){el._lh=lv;el.style.setProperty("--lh",lv)}}try{Post.lowHp(k)}catch(e){}muffle(k*.85);
 if(t>0){hbT-=dt;if(hbT<=0){hbT=1.05-.45*t;snd("hb",.45+.5*t)}}else{hbT=0;if(!on){try{Post.lowHp(0)}catch(e){}muffle(0)}}}
 return{frame}})();
+let hudCo=-1,hudXp=0,hudMag=-1,hudBoost=null,hudWave=-1,radT=0,hudSl=null;
+const RADAR_RANGE=34; // the same 34 m the radar draws (js/08-parkour-radar.js)
 function hudFrame(dt){LH.frame(dt);
-txt("hpn",String(Math.ceil(P.hp)));el("hp").style.width=Math.max(0,P.hp/P.max*100)+"%";el("hpw").classList.toggle("low",P.hp<30);if(P.hp<30&&P.hp>0)lowHp();
-txt("coins",String(Math.round(S.coins)));hide("ammo",mode==="parkour");hide("rgun",mode!=="range");
+const low=P.hp<30;
+txt("hpn",String(Math.ceil(P.hp)));setVar(el("hp"),"--f",Math.max(0,Math.min(1,P.hp/P.max)).toFixed(4));cls("hpw","low",low);if(low&&P.hp>0)lowHp();
+txt("lowl","Low health");hide("lowl",!HudPure.lowHealth(P.hp));
+{const al=HudPure.armorLine(PU.arm);txt("arm",al);hide("arm",!al)}
+{const co=Math.round(S.coins);txt("coins",String(co));if(hudCo>=0&&co>hudCo)hudFx(el("coins"),"tk","tl");hudCo=co}
+hide("ammo",mode==="parkour");hide("rgun",mode!=="range");
 const showW=mode==="waves";
 hide("xpbar",!showW);hide("boosts",!showW);
+// wave ticks and the wave-start banner (Monster Rush only)
+{const wt=HudPure.waveTicks(wave),on=showW&&wave>0,w=el("wvt"),k=wt.filled+(wt.boss?"b":"");hide("wvt",!on);if(on&&w._k!==k){w._k=k;w.dataset.f=String(wt.filled);w.dataset.b=wt.boss?"1":"0"}
+if(!showW)hudWave=-1;else if(wave!==hudWave){const w0=hudWave;hudWave=wave;if(wave>0&&wave>w0&&state==="play"){const n=wq+E.length+wPend.size;HX.banner(wt.boss?"Boss wave":"Wave "+wave,wt.boss?"Wave "+wave:n?n+" monsters":"",wt.boss?"bs":"wv")}}}
 if(showW){
-el("xpfill").style.width=Math.min(100,xp/xpNeed*100)+"%";
-txt("xptxt","XP "+Math.floor(xp)+" / "+xpNeed+"  ·  Lv "+xpLevel);
+{const f=Math.max(0,Math.min(1,xp/xpNeed));setVar(el("xpfill"),"--f",f.toFixed(4));const xk=xpLevel*1e6+xp;if(xk>hudXp)hudFx(el("xpbar"),"xa","xb");hudXp=xk}
+txt("xptxt","XP "+Math.floor(xp)+" / "+xpNeed+"  \u00b7  Lv "+xpLevel);
 const bits=[];
 if(PU.dmg!==1)bits.push(`<b>DMG</b> ×${PU.dmg.toFixed(2)}`);
 if(PU.rate!==1)bits.push(`<b>RATE</b> ×${PU.rate.toFixed(2)}`);
@@ -315,18 +335,27 @@ if(PU.sw)bits.push(`<b>WAVE HEAL</b> +${PU.sw}`);
 if(PU.exe!==1)bits.push(`<b>EXE</b> ×${PU.exe.toFixed(2)}`);
 if(PU.crit)bits.push(`<b>CRIT</b> ${Math.round(PU.crit*100)}%`);
 if(PU.ls!==1)bits.push(`<b>LAST STAND</b> ×${PU.ls.toFixed(2)}`);
-el("boosts").innerHTML=bits.length?bits.join("<br>"):"<span style=\"opacity:.7\">No boosts yet. Fill the XP bar.</span>";
+{const bk=bits.join("<br>"),be=el("boosts");if(be._k!==bk){const first=be._k===undefined;be._k=bk;be.innerHTML=bits.length?bk:"<span style=\"opacity:.7\">No boosts yet. Fill the XP bar.</span>";if(!first&&bits.length)hudFx(be,"bo","bp2")}}
 }
 const g=cg();HX.frame(dt,g);txt("am",A.rl>0?"Reloading":slot?"Knife":String(A.mag));txt("amx",slot?"":"/ "+g.m);txt("gn",slot?curKn().n:g.n);
+// weapon slots: 1 gun, 2 knife, G grenade (the real keys); the active one is orange, a grenade on cooldown is dim
+{hide("slots",mode==="parkour"||mode==="range");const sl=el("slots");if(!sl._h&&sl.children.length>2){const c=sl.children,gn=c[0].lastChild;if(gn._v!==g.n){gn._v=g.n;gn.textContent=g.n}
+const st=(slot===0?1:0)|(slot===1?2:0)|(grenAim?4:0)|(P.grenCD>0?8:0);if(hudSl!==st){hudSl=st;c[0].classList.toggle("on",slot===0);c[1].classList.toggle("on",slot===1);c[2].classList.toggle("on",!!grenAim);c[2].classList.toggle("cd",P.grenCD>0)}}}
+// an empty magazine shakes the ammo once
+if(slot===0){if(A.mag<=0&&hudMag>0)hudFx(el("ammo"),"sh1","sh2");hudMag=A.mag}else hudMag=-1;
 // waves regeneration indicator
 if(mode==="waves"&&P.dead<=0&&P.hp<P.max&&P.fz<=0){const left=Math.ceil(10-P.sinceHit);
-if(P.sinceHit>=10){txt("regen","Regenerating  +10 HP/s");hide("regen",false);el("regen").classList.add("on")}
-else if(P.sinceHit>=3){txt("regen","Regen in "+left+"s");hide("regen",false);el("regen").classList.remove("on")}
+if(P.sinceHit>=10){txt("regen","Regenerating  +10 HP/s");hide("regen",false);cls("regen","on",true)}
+else if(P.sinceHit>=3){txt("regen","Regen in "+left+"s");hide("regen",false);cls("regen","on",false)}
 else hide("regen",true)}else hide("regen",true);
 // respawn text
 hide("respawn",!(P.dead>0&&(mode==="gg"||PT.on))||Death.active);
 if(P.dead>0&&(mode==="gg"||PT.on))txt("respawn",PT.coop?"Down. You return when the squad clears the wave":"Respawning in "+Math.max(1,Math.ceil(P.dead)));
 hide("sbd",!scoreOpen);
+// the radar is a picture: its label says the range and how many contacts are inside it, refreshed once a second
+radT-=dt;if(radT<=0){radT=1;let n=0;for(const e of E)if(e.hp>0&&Math.hypot(e.g.position.x-P.x,e.g.position.z-P.z)<=RADAR_RANGE)n++;
+if(PT.on)for(const f of PT.remotes.values())if(!f.dead&&f.hp>0&&Math.hypot(f.x-P.x,f.z-P.z)<=RADAR_RANGE)n++;
+const rd=el("radar"),lab=HudPure.radarLabel(RADAR_RANGE,n);if(rd._lab!==lab){rd._lab=lab;rd.setAttribute("aria-label",lab)}}
 hudT-=dt;if(hudT>0)return;hudT=.12;
 let top="",sub="",kc=null,rows=[];
 if(PT.on){const h=Party.hud();kc=h.kc;rows=h.rows;top=h.top;sub=h.sub}
@@ -337,7 +366,7 @@ else{top=mode==="gg"?"Gun Game":mode==="tut"?"Tutorial":"Duel";sub=mode==="gg"?"
 txt("top",top);txt("sub",sub);hide("sub",!sub);
 hide("kc",!kc);if(kc){txt("kcn",kc[0]);txt("kct",kc[1]?"/ "+kc[1]:"");txt("kcs",kc[2]||"");hide("kcs",!kc[2])}
 rows.sort((a,b)=>b[1]-a[1]);
-el("lbd").innerHTML="<b>Top</b>"+rows.slice(0,5).map((r,i)=>`<div class="${r[2]||""}"><span>${i+1}</span>${esc(r[0])}<em>${r[1]}</em></div>`).join("");
+{const top5=rows.slice(0,5),lk=top5.map(r=>r[0]+"|"+r[1]+"|"+(r[2]||"")).join("\n"),lb=el("lbd");if(lb._k!==lk){lb._k=lk;lb.innerHTML="<b>Top</b>"+top5.map((r,i)=>`<div class="${r[2]||""}"><span>${i+1}</span>${esc(r[0])}<em>${r[1]}</em></div>`).join("")}}
 if(mode==="tut"){const TS=[["move","Move","W A S D to move, Shift to sprint, mouse to look around"],["jump","Jump","Space to jump, Space again in the air to double jump. Run into a ledge to climb it"],["shoot","Shoot","Left click to fire, right click to aim"],["reload","Reload","Press R to reload. In the tutorial it works even with a full magazine"],["knife","Knife","Press 2 for the knife, 1 to go back to your gun"],["dance","Dance","Press 3 to dance"],["kill","Win the match","Defeat the easy bot 3 times. Keep moving, it is slow to react"]],ns=TS.find(x=>!tutF[x[0]]);
 hide("tut",false);const th=ns?`<small>Step ${TS.indexOf(ns)+1} of ${TS.length}</small><b>${ns[1]}</b><span>${ns[2]}</span>`:`<small>All steps done</small><b>Keep going</b><span>Finish the match to complete the tutorial</span>`,te=el("tut");if(te._k!==th){te._k=th;te.innerHTML=th}}else hide("tut",true);
 if(scoreOpen)renderScoreboard()}

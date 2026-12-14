@@ -1,0 +1,621 @@
+/* UI v6 "Glass deck": design tokens, motion utilities and the top bar (docs/superpowers/specs/2026-12-12-ui-phase-a-design.md).
+   Linked last in index.html. Rules that bind every line below, enforced by tests/ui-motion.test.cjs:
+   - motion changes only transform and opacity (150 to 300 ms); colour and background-color may change only under body.lite, at 120 ms
+   - never animate backdrop-filter, filter, box-shadow, width or height; no "transition: all"
+   - stagger and hover lift live inside prefers-reduced-motion:no-preference, and hover lift only on a fine hover pointer; both are off on body.lite
+   - blur: only .glass blurs (lobby budget 2 panels, shop 1); the top bar, menus, pills and cards are solid translucent; #pg itself never gets a blur or an image */
+
+/* ---------- tokens ----------
+   Names that style.css already uses for the old look (--ink --ac --ok --gold --rim) are set only on the new surfaces (#topbar, .v6, .glass, .pip-bar, .ink, .press),
+   so the old lobby panels, the pages, the pause menu, the end screen and the HUD keep their current colours and their prefers-contrast values until their own
+   phase. New lobby and shop containers add class "v6" (or "glass") to get the v6 values. */
+:root{
+--bg:#15130F;--ac-hi:#FF8C3A;--ac-lo:#F26A0A;
+--ink-2:rgba(242,235,221,.86);--ink-3:rgba(242,235,221,.84);
+--glass-fill:rgba(28,30,22,.6);--glass-solid:rgba(32,34,26,.94);--pill:rgba(21,19,15,.62);--rim-top:rgba(255,255,255,.18);--pip-off:rgba(255,255,255,.16);
+--glass-sheen:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
+--r-chip:14px;--r-card:20px;--r-panel:24px;--r-big:30px;
+--f-ui:Outfit,"SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;
+--f-cap:"Barlow Condensed","Arena Display",Outfit,"Arial Narrow",system-ui,sans-serif; /* the mock's caps face, Barlow Condensed 700 (css/fonts/barlow-condensed-700-latin.woff2, same OFL project as css/Barlow-LICENSE.txt); Arena Display (ExtraBold) is only the fallback */
+--f-display:Bungee,"Arena Display",Outfit,system-ui,sans-serif;
+--dur-1:150ms;--dur-2:220ms;--dur-3:300ms;--ease-in-out:cubic-bezier(.32,.72,0,1);
+--tb-h:64px}
+#topbar,.v6,.glass,.pip-bar,.ink,.press,.lb,.kh,#pg[data-pg="shop"] .sheet{--ink:#F2EBDD;--ac:#FF7A1A;--ok:#86efac;--gold:#F5B73B;--rim:rgba(255,255,255,.12)}
+@media (prefers-contrast:more){#topbar,.v6,.glass,.lb,.kh,#pg[data-pg="shop"] .sheet{--rim:rgba(255,255,255,.6)}}
+@media (max-height:500px){:root{--tb-h:48px}}
+@media (max-width:560px) and (min-height:501px){:root{--tb-h:96px}}
+
+/* ---------- utilities ---------- */
+/* glass: the one blurred surface. At most two on the lobby, one on the shop. */
+.glass{background:var(--glass-sheen),var(--glass-fill);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--rim);box-shadow:inset 0 1px 0 var(--rim-top),0 24px 60px rgba(0,0,0,.35)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-transparency:reduce){.glass{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+body.lite .glass{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (max-width:700px),(max-height:700px){html.mobile-ui .glass{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* pill: style.css already has a .pill (the coin and streak chips), so the v6 pill applies inside the top bar and on .pill.v6 */
+#topbar .pill,.pill.v6{display:inline-flex;align-items:center;gap:8px;background:var(--pill);border:1px solid rgba(255,255,255,.1);color:var(--ink);font-weight:600}
+/* cap: small caps label */
+.cap{font-family:var(--f-cap);font-weight:700;font-size:14px;letter-spacing:.16em;text-transform:uppercase;line-height:1.2}
+/* pip-bar: a row of segments; <i class="on"> are filled. The fill is a scaled layer, so only transform changes. */
+.pip-bar{display:flex;gap:2px}
+.pip-bar>i{position:relative;flex:1;height:6px;border-radius:2px;background:var(--pip-off);overflow:hidden}
+.pip-bar>i::after{content:"";position:absolute;inset:0;background:var(--ac);transform:scaleX(0);transform-origin:left;transition:transform var(--dur-1) var(--ease-out)}
+.pip-bar>i.on::after{transform:none}
+/* ink: one moving underline. JS sets --x (px) and --s (scale of the 100 px base) and toggles .off and .still; see js/10d-ui-chrome.js */
+.ink{position:absolute;left:0;bottom:0;width:100px;height:3px;background:var(--ac);pointer-events:none;transform-origin:left;transform:translateX(var(--x,0px)) scaleX(var(--s,0));opacity:1;transition:transform var(--dur-2) var(--ease-in-out),opacity var(--dur-1) linear}
+.ink.off{opacity:0}
+.ink.still{transition:none}
+/* press: feedback on a press, scale in fast and out slower */
+.press{transition:transform var(--dur-1) var(--ease-out),opacity var(--dur-1) linear}
+.press:active{transform:scale(.97);transition-duration:90ms}
+.press.primary:active{transform:scale(.98)}
+/* entry stagger: put .stagger on a container and style="--i:N" on children; runs only while the page's existing .enter gate is on */
+@keyframes v6-rise{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:no-preference){
+body:not(.lite) .enter .stagger>*{animation:v6-rise var(--dur-2) var(--ease-out) backwards;animation-delay:min(calc(var(--i,0)*30ms),240ms)}
+}
+body.lite .enter .stagger>*{animation:none}
+/* hover lift, fine pointers only, motion allowed only */
+@media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
+body:not(.lite) .press:hover{transform:translateY(-1px)}
+body:not(.lite) #topbar .tb-tab:hover:not([aria-current]){transform:translateY(-1px)}
+}
+/* focus ring: always visible, never removed */
+#topbar :focus-visible,#lobby :focus-visible,#pg :focus-visible,.v6:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+
+/* ---------- top bar ---------- */
+#topbar{display:none;position:fixed;left:0;right:0;top:0;z-index:35;box-sizing:border-box;height:calc(var(--tb-h) + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(40px,env(safe-area-inset-right,0px)) 0 max(40px,env(safe-area-inset-left,0px));align-items:flex-start;gap:32px;color:var(--ink);font-family:var(--f-ui);font-weight:500;background:linear-gradient(180deg,rgba(21,19,15,.84),rgba(21,19,15,.5));border-bottom:1px solid rgba(255,255,255,.1)}
+body.ui-bar #topbar{display:flex}
+#topbar button,#topbar a{font:inherit;color:inherit;background:none;border:0;border-radius:0;box-shadow:none;margin:0;padding:0;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#topbar .tb-logo{display:flex;align-items:center;height:64px;flex:none}
+#topbar .tb-logo img{width:38px;height:38px;display:block;border-radius:9px}
+#topbar .tb-nav{position:relative;display:flex;height:64px;flex:none}
+#topbar .tb-scroll{position:relative;display:flex;height:100%}
+#topbar .tb-fade{display:none}
+#topbar .tb-tab{position:relative;display:flex;align-items:center;gap:8px;height:64px;padding:0 14px;font-size:16px;font-weight:500;line-height:1;white-space:nowrap;color:var(--ink-2);transition:transform var(--dur-1) var(--ease-out)}
+#topbar .tb-tab::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,122,26,0),rgba(255,122,26,.16));opacity:0;pointer-events:none;transition:opacity var(--dur-1) linear}
+#topbar .tb-tab[aria-current]{color:var(--ink);font-weight:600}
+#topbar .tb-tab[aria-current]::before{opacity:1}
+#topbar .tb-tab .ic,#topbar .tb-gear .ic{width:18px;height:18px;flex:none}
+#topbar .ic.ln,.lb .ic.ln,.shp .ic.ln{stroke-width:1.5} /* the mock draws every icon at 1.5 */
+#topbar .tb-tab[aria-current] .ic{color:var(--ac)}
+#topbar .tb-tab .tb-chev{width:14px;height:14px;margin-left:-2px}
+#topbar .tb-tab:active,#topbar .tb-chip:active,#topbar .tb-gear:active{transform:scale(.97);transition-duration:90ms}
+#topbar .rdot{position:absolute;right:5px;top:15px;width:8px;height:8px;margin:0;border-radius:50%;background:var(--ac);box-shadow:none;animation:none}
+#topbar .tb-ink{z-index:1}
+#topbar .tb-right{display:flex;align-items:center;gap:10px;margin-left:auto;height:64px}
+#topbar .tb-coins{height:42px;padding:0 16px;border-radius:21px;font-size:16px;font-variant-numeric:tabular-nums}
+#topbar .tb-coins .ic{width:18px;height:18px;color:var(--gold)}
+#topbar .tb-profw{position:relative}
+#topbar .tb-chip{display:flex;align-items:center;gap:10px;height:42px;padding:0 16px 0 6px;border-radius:21px;max-width:260px;transition:transform var(--dur-1) var(--ease-out)}
+#topbar .tb-av{position:relative;flex:none;width:30px;height:30px;border-radius:50%;overflow:hidden;background:rgba(255,122,26,.25);box-shadow:inset 0 0 0 1px rgba(255,122,26,.7);display:grid;place-items:center;font-size:14px;font-weight:700}
+#topbar .tb-av #pfo{position:absolute;left:50%;top:6%;width:128%;height:auto;transform:translateX(-50%);max-width:none}
+#topbar .tb-av #pfo[hidden]{display:none}
+#topbar .tb-av #av{position:relative;display:grid;place-items:center;width:100%;height:100%;color:var(--ink)}
+#topbar .tb-av #av .gly{width:16px;height:16px;fill:currentColor}
+#topbar .tb-av #pfo:not([hidden])~#av{position:absolute;right:-1px;bottom:-1px;width:14px;height:14px;border-radius:50%;background:var(--glass-solid)}
+#topbar .tb-av #pfo:not([hidden])~#av .gly{width:9px;height:9px}
+#topbar .tb-name{font-size:16px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}
+#topbar .tb-lv{font-size:14px;font-weight:500;color:var(--ink-3);white-space:nowrap}
+#topbar .tb-xp{flex:none}
+#topbar .tb-xp>i{width:9px;flex:none}
+#topbar .tb-gear{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;position:relative}
+#topbar .tb-gear[aria-current]{box-shadow:inset 0 0 0 1.5px var(--ac)}
+#topbar .tb-gear[aria-current] .ic{color:var(--ac)}
+/* More menu and profile popover: solid, never blurred. Closed = transparent, lifted 4 px, inert (set by JS). */
+#topbar .tb-morew{position:relative;display:flex}
+#topbar .tb-menu,#topbar .tb-pop{position:absolute;top:calc(100% - 8px);z-index:5;box-sizing:border-box;padding:8px;border-radius:var(--r-card);background:var(--glass-solid);border:1px solid var(--rim);box-shadow:0 24px 60px rgba(0,0,0,.45);opacity:0;transform:translateY(-4px);pointer-events:none;transition:transform var(--dur-1) var(--ease-out),opacity var(--dur-1) linear}
+#topbar .tb-menu{left:var(--mx,0px);min-width:240px}
+#topbar .tb-pop{right:0;top:calc(100% + 10px);width:300px;padding:16px;display:flex;flex-direction:column;gap:10px}
+#topbar .tb-menu.open,#topbar .tb-pop.open{opacity:1;transform:none;pointer-events:auto}
+#topbar .tb-mi{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border-radius:var(--r-chip);font-size:16px;font-weight:500;text-align:left;color:var(--ink)}
+#topbar .tb-mi[hidden]{display:none}
+#topbar .tb-mi .ic{width:18px;height:18px;color:var(--ink-2);flex:none}
+#topbar .tb-mi:hover,#topbar .tb-mi:focus-visible{background:rgba(255,255,255,.08)}
+#topbar .tb-mi[aria-current]{background:rgba(255,122,26,.16);box-shadow:inset 3px 0 0 var(--ac)}
+#topbar .tb-pop .cap{color:var(--ink-3)}
+#topbar .tb-pop input{display:block;width:100%;height:44px;padding:0 14px;border-radius:var(--r-chip);background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);color:var(--ink);font:600 16px var(--f-ui);text-transform:none;letter-spacing:0;text-align:left}
+#topbar .tb-pop small{color:var(--ink-3);font-size:13px;line-height:1.4}
+#topbar .tb-pop .tb-streak{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:var(--ink)}
+#topbar .tb-pop .tb-streak .ic{width:18px;height:18px;color:var(--ac)}
+/* the page header's own coin chip is replaced by the bar's */
+body.ui-bar #pgc{display:none}
+/* content sits below the bar */
+body.ui-bar #lobby,body.ui-bar #pg{padding-top:calc(var(--tb-h) + 12px + env(safe-area-inset-top,0px))}
+html.mobile-ui body.ui-bar #lobby,html.mobile-ui body.ui-bar #pg{padding-top:calc(var(--tb-h) + 10px + env(safe-area-inset-top,0px))}
+html:not(.mobile-ui) body.ui-bar .sheet{max-height:calc(100vh - var(--tb-h) - 28px - env(safe-area-inset-top,0px));max-height:calc(100dvh - var(--tb-h) - 28px - env(safe-area-inset-top,0px));min-height:0}
+/* Help links inside #lobby: the bar is outside it, and the connection check (Help page) must stay reachable from the lobby itself */
+.lobby-help{margin:0;text-align:center;font-size:13px;color:var(--ink-3)}
+.lobby-help a{display:inline-block;padding:14px 4px;margin:-14px 0;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- lobby (Task 2): Game mode panel, Selected mode card, quest and pass cards, key hints ----------
+   Blur: exactly two .glass panels (list and card). The cards, tiles, hint bar and pills are plain translucent fills.
+   State changes are transform and opacity only: the selected row is one element that slides (--sel), highlights are ::before layers that fade. */
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+body.ui-bar #lobby{padding-bottom:calc(52px + 24px + env(safe-area-inset-bottom,0px))}
+/* the mock's scrim: olive, darker on the left where the two panels sit (the old .ov navy radial from style.css is replaced on the desktop lobby) */
+html:not(.mobile-ui) body.ui-bar #lobby{background:linear-gradient(90deg,rgba(21,19,15,.7) 0%,rgba(21,19,15,.3) 55%,rgba(21,19,15,.05) 100%)}
+@media (min-width:701px) and (min-height:701px){html.mobile-ui body.ui-bar #lobby{background:rgba(21,19,15,.4)}} /* tablets: no left/right split, the panels stack */
+/* #lobby is a row flex that stretches its children: without align-self the grid was clamped to the window height and the padding-bottom never counted, so the last cards sat under the hint bar at the end of the scroll */
+.lb{align-self:flex-start;display:grid;grid-template-columns:330px minmax(0,640px) 310px;column-gap:40px;justify-content:center;align-items:start;align-content:start;width:100%;max-width:1440px;margin:20px auto 0;color:var(--ink);font-family:var(--f-ui)}
+.lb h1{text-shadow:none}
+.lb button{font-family:inherit}
+/* game mode panel */
+.lb-list{box-sizing:border-box;display:flex;flex-direction:column;min-height:0;padding:16px 12px 12px;border-radius:var(--r-panel);max-height:calc(100vh - var(--tb-h) - 20px - 12px - 52px - 24px);max-height:calc(100dvh - var(--tb-h) - 20px - 12px - 52px - 24px)}
+.lb-cap{padding:0 10px 10px;color:var(--ink-2)}
+.lm-scroll{position:relative;flex:1 1 auto;min-height:136px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
+.lm-hl{position:absolute;left:0;top:0;width:100%;height:var(--rh,64px);border-radius:14px;background:rgba(255,122,26,.16);pointer-events:none;transform:translateY(calc(var(--sel,0)*(var(--rh,64px) + 4px)));transition:transform var(--dur-2) var(--ease-in-out)}
+.lm-hl::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--ac)}
+.lm-list{position:relative;display:flex;flex-direction:column;gap:4px}
+#lobby .lm{position:relative;z-index:1;flex:none;display:flex;align-items:center;gap:14px;box-sizing:border-box;width:100%;height:var(--rh,64px);min-height:44px;padding:0 14px;border:0;border-radius:14px;background:none;box-shadow:none;color:var(--ink-2);text-align:left;cursor:pointer;transition:transform var(--dur-1) var(--ease-out);overflow:visible}
+#lobby .lm.on{color:var(--ink)}
+#lobby .lm:active{transform:scale(.98);transition-duration:90ms}
+.lm-ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:rgba(0,0,0,.3);color:var(--ink-2);font-style:normal}
+.lm.on .lm-ic{color:var(--ac)}
+.lm-t{flex:1;min-width:0}
+.lm-t b,.lm-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lm-t b{font-size:17px;font-weight:500;line-height:1.2;color:rgba(242,235,221,.85)}
+.lm.on .lm-t b{font-weight:600;color:var(--ink)}
+.lm-t small{margin-top:1px;font-size:14px;line-height:1.25;color:var(--ink-2)}
+.lm .tag{flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:700;line-height:1;letter-spacing:.04em;padding:3px 8px;border-radius:99px;background:rgba(255,122,26,.22);color:var(--ink)}
+.lm .tag.net{padding:0;background:none;color:var(--ink-2)}
+.lm>.ic:last-child{flex:none;width:16px;height:16px;color:var(--ink-3);opacity:0;transform:rotate(-90deg);transition:opacity var(--dur-1) linear}
+.lm.on>.ic:last-child{opacity:1}
+.lb-foot{flex:none;display:flex;flex-direction:column;gap:10px;margin-top:10px;padding:12px 10px 0;border-top:1px solid rgba(255,255,255,.1)}
+.lb-join .cap{display:block;color:var(--ink-2)}
+.lb-join .rw{display:flex;gap:8px;margin-top:8px}
+.lb-join input{flex:1;width:0;min-width:0;height:44px;box-sizing:border-box;padding:0 12px;border-radius:var(--r-chip);background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.12);color:var(--ink);font:800 17px var(--f-ui);text-align:center;text-transform:uppercase;letter-spacing:.3em}
+.lb-join input::placeholder{color:var(--ink-3);font-weight:600}
+#lobby .lb-join .b,#lobby .lc-btn.go{flex:none}
+#lobby .lb-join .b{height:44px;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:linear-gradient(180deg,var(--ac-hi),var(--ac-lo));color:var(--bg);font:700 16px var(--f-ui);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+#lobby .lb-join .b::before{display:none}
+#lobby #ml{margin:0;min-height:0;max-width:none;font-size:13px;font-weight:600;color:var(--ink-2);text-align:center}
+#lobby #ml:empty{display:none}
+.lb-cu summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;color:var(--ink-2)}
+.lb-cu summary::-webkit-details-marker{display:none}
+.lb-cu summary .ic{width:16px;height:16px;flex:none}
+.lb-cu .lb-cv{margin-left:auto;transition:transform var(--dur-1) var(--ease-out)}
+.lb-cu[open] .lb-cv{transform:rotate(180deg)}
+.lb-cu .seg{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.lb-cu .perk{margin-top:8px}
+/* pills and chips used by the card: a ::before layer carries the selected tint and ring, so selecting fades opacity only */
+#lobby .lb-cu .seg .b,#lobby .mc-body .seg .b,#lobby .mc-body .pmodes .b,.mc-sw button{position:relative;isolation:isolate;box-sizing:border-box;border:0;background:none;box-shadow:none;color:var(--ink-2);font:500 15px var(--f-ui);overflow:visible;cursor:pointer;transition:transform var(--dur-1) var(--ease-out)}
+#lobby .lb-cu .seg .b,#lobby .mc-body .seg .b{height:40px;min-height:40px;min-width:100px;padding:0 16px;border-radius:20px}
+#lobby .mc-body .pmodes .b{border-radius:var(--r-chip);background:rgba(0,0,0,.26);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+#lobby .lb-cu .seg .b::before,#lobby .mc-body .seg .b::before,#lobby .mc-body .pmodes .b::before,.mc-sw button::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:rgba(255,122,26,.2);box-shadow:inset 0 0 0 1px rgba(255,122,26,.7);opacity:0;transition:opacity var(--dur-1) linear;width:auto;height:auto;transform:none;animation:none}
+#lobby .lb-cu .seg .b.on,#lobby .mc-body .seg .b.on,#lobby .mc-body .pmodes .b.on,.mc-sw button[aria-pressed="true"]{color:var(--ink);font-weight:600}
+#lobby .lb-cu .seg .b.on::before,#lobby .mc-body .seg .b.on::before,#lobby .mc-body .pmodes .b.on::before,.mc-sw button[aria-pressed="true"]::before{opacity:1}
+#lobby .lb-cu .seg .b:active,#lobby .mc-body .seg .b:active,#lobby .mc-body .pmodes .b:active,.mc-sw button:active{transform:scale(.97);transition-duration:90ms}
+#lobby .mc-body .seg .b:disabled{opacity:.4;cursor:not-allowed}
+#lobby .b:not(:disabled):hover{filter:none}
+.perk{box-sizing:border-box;margin:0;padding:10px 12px;border-radius:var(--r-chip);background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);font-size:14px;line-height:1.45;color:var(--ink-2)}
+.perk b{color:var(--ac)}
+.mc-body .perk{padding:0;background:none;border:0;border-radius:0}
+.perk:empty{display:none}
+/* mode card */
+.lb-card{box-sizing:border-box;min-width:0;border-radius:26px}
+.mc-head{position:relative;height:124px;height:clamp(72px,14vh,124px);height:clamp(72px,14dvh,124px);border-radius:26px 26px 0 0;overflow:hidden} /* the banner gives way to the controls on short windows: 92 px at 657, the full 124 from 886 up */
+/* the level's sky colours tint the glass (and the world behind it) instead of painting an opaque strip; the mock shows a picture of the level here */
+.mc-head::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(21,19,15,.05),rgba(21,19,15,.7)),linear-gradient(180deg,color-mix(in srgb,var(--s0,#1a1030) 34%,transparent),color-mix(in srgb,var(--s1,#5a2d58) 34%,transparent),color-mix(in srgb,var(--s2,#e08a4a) 34%,transparent))}
+/* the picture of the map (js/10-ui-pages.js mcPic): three img layers under two scrims, all with opacity only; the box has a fixed height, so nothing moves.
+   .mc-head::before is the tint above (the level's sky colours); on .pic it fades out while ::after, the picture's scrim, fades in, so neither gradient pops. The scrim is the mock's (dark at the foot)
+   measured from the bottom edge, in pixels, because the title block is the same height on every banner size, with a longer ramp so the level name keeps 4.5:1 over the brightest picture
+   (tools/probe-lobby.mjs measures it on all sixteen, and on the tint alone when a picture fails). Layer z-indexes are set by the script (-4 to -2); the scrim sits at -1, above them. */
+.mc-head{isolation:isolate}
+.mc-head::before{transition:opacity var(--dur-2) linear}
+.mc-head::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity var(--dur-2) linear;background:linear-gradient(0deg,rgba(21,19,15,.84) 0,rgba(21,19,15,.68) 68px,rgba(21,19,15,.28) 98px,rgba(21,19,15,.05) 124px)}
+.mc-head.pic::before{opacity:0}
+.mc-head.pic::after{opacity:1}
+.mc-pic{position:absolute;inset:0;z-index:-4;display:block;width:100%;height:100%;object-fit:cover;object-position:50% 45%;opacity:0;pointer-events:none;user-select:none}
+.mc-pic.on{opacity:1;transition:opacity var(--dur-2) var(--ease-out)}
+.mc-pic.now{opacity:1;transition:none}
+body.lite .mc-pic{display:none}
+body.lite .mc-head::before,body.lite .mc-head::after{transition:none}
+@media (prefers-reduced-motion:reduce){.mc-pic.on,.mc-head::before,.mc-head::after{transition:none}}
+.mc-note{position:absolute;left:40px;right:90px;top:14px;font-size:13px;line-height:1.3;color:rgba(242,235,221,.8)}
+.mc-note:empty{display:none}
+/* the note sits on a dark chip with or without a picture, so it keeps 4.5:1 over a bright picture and does not change when one appears */
+.mc-head .mc-note{width:max-content;max-width:calc(100% - 130px);margin-left:-10px;padding:3px 10px;border-radius:12px;background:rgba(21,19,15,.74);color:var(--ink)}
+.mc-title{position:absolute;left:40px;right:128px;bottom:16px}
+.mc-title .cap{font-size:13px;color:rgba(242,235,221,.85)}
+.mc-lv{font:400 24px/1.15 var(--f-display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-arr{position:absolute;right:24px;bottom:16px;display:flex;gap:8px}
+.mc-arr .pill{justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;cursor:pointer}
+.mc-arr .ic{width:18px;height:18px}
+.lb-l{transform:rotate(90deg)}.lb-r{transform:rotate(-90deg)}
+.mc-body{padding:24px 40px 34px}
+.mc-sw{display:flex;gap:4px;width:max-content;padding:3px;border-radius:22px;background:rgba(0,0,0,.28)}
+.mc-sw button{height:38px;min-width:88px;padding:0 16px;border-radius:19px}
+.mc-kick{margin-top:22px;color:var(--ac)}
+.mc-name{margin:6px 0 0;font:400 56px/1.05 var(--f-display);letter-spacing:0;text-transform:none;overflow-wrap:anywhere}
+#lobby .minfo{margin:8px 0 0;min-height:0;font-size:18px;line-height:1.4;color:var(--ink-2)}
+#lobby .mc-body .opts{display:flex;flex-direction:column;gap:10px;margin:22px 0 0;padding:0;border:0;background:none;box-shadow:none}
+#lobby .mc-body .opts>.cap{margin:0;color:var(--ink-2)}
+#lobby .mc-body .opts>.cap:not(:first-child){margin-top:6px}
+#lobby .mc-body .seg{display:flex;flex-wrap:wrap;gap:8px;padding:0;border:0;background:none;box-shadow:none}
+#lobby .mc-body .pmodes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#lobby .mc-body .pmodes .b{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:58px;padding:8px 14px;text-align:left;font-size:15px}
+#lobby .mc-body .pmodes .b small{font-size:13px;font-weight:500;color:var(--ink-2)}
+.mc-note2{margin-top:-2px;font-size:14px;line-height:1.4;color:var(--ink-2)}
+.mc-note2:empty{display:none}
+.mc-tiles{display:flex;gap:10px;margin-top:18px}
+.mt{flex:1;min-width:0;box-sizing:border-box;height:64px;padding:10px 14px;border-radius:var(--r-chip);background:rgba(0,0,0,.26);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.mt .cap{display:block;font-size:13px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt b{display:block;font:400 24px/1.2 var(--f-display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mc-act{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:20px}
+#lobby .mc-play{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;max-width:100%;height:64px;min-height:64px;min-width:300px;padding:0 28px;border:0;border-radius:32px;background:linear-gradient(180deg,var(--ac-hi),var(--ac-lo));color:var(--bg);font:400 24px/1.1 var(--f-display);text-transform:uppercase;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 28px rgba(255,122,26,.35);cursor:pointer;overflow:visible}
+#lobby .mc-play.long{font-size:18px}
+#lobby .mc-play:disabled{opacity:.55;cursor:not-allowed;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.mc-play .ic{width:20px;height:20px;flex:none;stroke-width:2}
+.mc-play span{min-width:0}
+.mc-key{flex:none;margin:0 0 0 8px;padding:2px 8px;border:0;border-radius:6px;background:rgba(21,19,15,.85);color:var(--ink);font-size:13px;letter-spacing:.1em}
+#lobby .mc-host{display:inline-flex;align-items:center;gap:8px;height:56px;min-height:56px;padding:0 24px;border:0;border-radius:28px;background:none;box-shadow:inset 0 0 0 1px rgba(242,235,221,.35);color:var(--ink);font:500 16px var(--f-ui);cursor:pointer}
+.mc-host .ic{width:18px;height:18px}
+/* quest and pass cards */
+.lb-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.lc{box-sizing:border-box;padding:18px 20px;border-radius:var(--r-card);background:var(--pill);border:1px solid rgba(255,255,255,.1);min-width:0}
+.lc-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lc-h .cap{color:var(--ink-2)}
+.lc-new{display:flex;align-items:center;gap:6px;font-size:14px}
+.lc-new i{width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.lc-big{margin-top:10px;font-size:16px;font-weight:600}
+.lc-sm{font-size:14px;color:var(--ink-2)}
+.lc b{font-weight:inherit;font-variant-numeric:tabular-nums}
+.lc-pips{margin-top:12px;gap:3px}
+.lc-pips>i{height:8px}
+.lc-sub{margin-top:10px;font-size:14px;line-height:1.35;color:var(--ink-2);overflow-wrap:anywhere}
+#lobby .lc-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:44px;min-height:44px;margin-top:12px;padding:0 12px;border:0;border-radius:22px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);color:var(--ink);font:600 16px var(--f-ui);cursor:pointer;overflow:visible}
+#lobby .lc-btn.go{background:rgba(255,122,26,.2);box-shadow:inset 0 0 0 1px rgba(255,122,26,.7)}
+/* key hints: keyboard glyphs by default; UIChrome.setHints("pad") swaps to pad glyphs. Not on touch. */
+.kh{position:fixed;left:0;right:0;bottom:0;z-index:2;box-sizing:border-box;height:calc(52px + env(safe-area-inset-bottom,0px));padding:0 max(40px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(176px,env(safe-area-inset-left,0px));display:flex;align-items:center;background:linear-gradient(180deg,rgba(21,19,15,.7),rgba(21,19,15,.92));border-top:1px solid rgba(255,255,255,.1)}
+.kh{color:var(--ink);font-family:var(--f-ui)}
+.kh-l{display:flex;gap:28px;min-width:0;overflow:hidden}
+.kh-i{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.kh-k,.kh-p{display:inline-flex;gap:4px}
+.kh[data-in="key"] .kh-p,.kh[data-in="pad"] .kh-k{display:none}
+.kh kbd{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:24px;height:26px;padding:0 8px;border:0;border-radius:7px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);color:var(--ink);font:700 13px var(--f-cap);letter-spacing:.08em;text-transform:uppercase}
+.kh .kh-p kbd{min-width:26px;padding:0 4px;border-radius:13px;background:rgba(255,122,26,.16);box-shadow:inset 0 0 0 1.5px rgba(255,122,26,.7)}
+.kh b{margin-left:2px;font:700 14px var(--f-cap);letter-spacing:.16em;text-transform:uppercase;color:rgba(242,235,221,.88)}
+@media (pointer:coarse){.kh{display:none}body.ui-bar #lobby{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}}
+/* desktop: the lobby ends where the hint bar starts, so no text scrolls under it (the bar stays fixed over the world, outside the scroller's box) */
+@media (pointer:fine){html:not(.mobile-ui) body.ui-bar #lobby{bottom:calc(52px + env(safe-area-inset-bottom,0px));padding-bottom:12px}}
+html.mobile-ui .kh{display:none}
+html.mobile-ui body.ui-bar #lobby{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+/* phones and coarse pointers: every tap target is at least 44 px (desktop pills stay 38 to 40) */
+html.mobile-ui #lobby .mc-sw button,html.mobile-ui #lobby .lb-cu .seg .b,html.mobile-ui #lobby .mc-body .seg .b{height:44px;min-height:44px}
+@media (pointer:coarse){#lobby .mc-sw button,#lobby .lb-cu .seg .b,#lobby .mc-body .seg .b{height:44px;min-height:44px}}
+/* tablet: the pass and quest cards move under the card */
+@media (max-width:1180px){
+.lb{grid-template-columns:280px minmax(0,1fr);column-gap:24px;row-gap:16px}
+.lb-side{grid-column:2;flex-direction:row}
+.lb-side>*{flex:1 1 0}
+.mc-body{padding-left:28px;padding-right:28px}
+.mc-title,.mc-note{left:28px}
+.mc-name{font-size:44px}
+}
+/* narrow: one column; the mode list becomes a row of chips; PLAY sticks to the bottom */
+@media (max-width:760px){
+.lb{grid-template-columns:minmax(0,1fr);margin-top:8px;row-gap:12px}
+.lb-side{grid-column:1;flex-direction:column}
+.lb-list{max-height:none;padding:12px}
+.lm-scroll{flex:none;min-height:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.lm-hl{display:none}
+.lm-list{flex-direction:row}
+#lobby .lm{width:auto;min-width:0;height:56px;min-height:48px;padding:0 14px 0 10px;gap:10px}
+#lobby .lm.on{background:rgba(255,122,26,.16);box-shadow:inset 0 0 0 1.5px rgba(255,122,26,.7)}
+.lm-t small,.lm>.ic:last-child{display:none}
+.lm-t b{font-size:15px}
+.lb-cap{display:none}
+.mc-head{height:96px;height:clamp(72px,14vh,96px);height:clamp(72px,14dvh,96px)}
+.mc-title{left:20px;right:124px}.mc-note{left:20px;right:124px}
+.mc-arr{right:16px}
+.mc-body{padding:18px 16px 16px}
+.mc-name{font-size:32px}
+.mc-lv{font-size:18px}
+#lobby .minfo{font-size:16px}
+.mc-tiles{gap:8px}
+.mt{padding:8px 10px}.mt b{font-size:20px}
+.mc-act{position:sticky;bottom:0;z-index:3;margin:12px -16px -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(21,19,15,0),rgba(21,19,15,.9) 30%);border-radius:0 0 26px 26px}
+#lobby .mc-play{flex:1 1 auto;min-width:0}
+.mc-key{display:none}
+}
+/* a phone on its side: list on the left, card on the right, both scroll; the cards go under the card */
+@media (max-height:500px) and (min-width:761px){
+.lb{grid-template-columns:272px minmax(0,1fr);column-gap:14px;margin-top:6px;--rh:48px}
+.lb-list{padding:10px 8px;max-height:calc(100dvh - var(--tb-h) - 20px);overflow-y:auto;overscroll-behavior:contain}
+.lm-scroll{flex:none;min-height:0;overflow:visible}
+.lb-cap{display:none}
+#lobby .lm{gap:10px;padding:0 8px}
+.lm-ic{width:30px;height:30px;border-radius:8px}
+.lm-ic .ic{width:16px!important;height:16px!important}
+.lm-t b{font-size:15px}
+.lm-t small{font-size:13px}
+.lm>.ic:last-child{display:none}
+.lb-foot{padding:10px 6px 0}
+.mc-head{height:72px}
+.mc-arr{bottom:12px}
+.mc-arr .pill{width:44px;height:44px}
+.mc-title{bottom:12px}
+/* the card is a grid: Solo/Party on top, then one header row (the mode name left, PLAY and the host button right-aligned), then the options straight under it.
+   The description is read by screen readers but not drawn; the picked mode's difficulty choices are never under PLAY because PLAY is in the header row */
+.mc-body{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-content:start;align-items:center;padding:12px 20px 16px}
+.mc-body>*{grid-column:1/-1}
+.mc-title,.mc-note{left:20px}
+.mc-note,.mc-kick{display:none}
+.mc-sw{grid-row:1}
+.mc-name{grid-column:1;grid-row:2;margin:10px 0 0;font-size:28px;line-height:1.1}
+#lobby .minfo{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mc-act{grid-column:2;grid-row:2;justify-self:end;flex-wrap:nowrap;gap:8px;margin-top:10px}
+#lobby .mc-body .opts{margin-top:10px}
+#lobby .mc-play{flex:none;min-width:0;height:48px;min-height:48px;padding:0 22px;font-size:20px}
+#lobby .mc-play .mc-key{display:none}
+html.pad #lobby .mc-play .mc-key{display:inline-block}
+#lobby .mc-host{flex:none;width:48px;height:48px;min-height:48px;padding:0;justify-content:center}
+#lobby .mc-host span{font-size:0}
+.lb-side{flex-direction:row}
+}
+
+/* ---------- smaller screens (the full phone and tablet pass is Task 5; these keep the bar usable) ---------- */
+@media (max-width:1180px){
+#topbar{gap:12px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+#topbar .tb-tab{padding:0 8px}
+#topbar .tb-xp,#topbar .tb-lv{display:none}
+}
+@media (max-width:1020px){
+#topbar .tb-tab>span:not(.rdot){display:none}
+#topbar .tb-tab[aria-current]>span:not(.rdot){display:inline}
+#topbar .tb-name{display:none}
+#topbar .tb-chip{padding:0 6px}
+}
+@media (max-height:500px){
+#topbar{gap:12px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+#topbar .tb-logo,#topbar .tb-nav,#topbar .tb-tab,#topbar .tb-right{height:48px}
+#topbar .tb-logo img{width:30px;height:30px}
+#topbar .tb-logo{min-width:44px;justify-content:center}
+#topbar .tb-tab{padding:0 10px;min-width:44px;justify-content:center}
+#topbar .tb-tab>span:not(.rdot){display:none}
+#topbar .tb-tab[aria-current]>span:not(.rdot){display:inline}
+#topbar .rdot{top:9px}
+#topbar .tb-coins{height:36px;padding:0 12px}
+#topbar .tb-chip{height:44px;min-width:44px;padding:0 5px;justify-content:center}
+#topbar .tb-name,#topbar .tb-lv,#topbar .tb-xp{display:none}
+#topbar .tb-gear{width:44px;height:44px}
+#topbar .tb-menu{top:calc(100% - 4px)}
+}
+@media (max-width:560px) and (min-height:501px){
+#topbar{flex-wrap:wrap;align-content:flex-start;gap:0 12px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+#topbar .tb-logo,#topbar .tb-right{height:52px}
+#topbar .tb-logo img{width:32px;height:32px}
+#topbar .tb-logo{min-width:44px;justify-content:center}
+#topbar .tb-nav{order:3;flex:none;width:100%;height:44px}
+#topbar .tb-scroll{overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:16px;scrollbar-width:none}
+#topbar .tb-scroll::-webkit-scrollbar{display:none}
+#topbar .tb-tab{height:44px;padding:0 14px;scroll-snap-align:start;flex:none}
+/* the row scrolls sideways: while tabs are hidden on a side (classes from UIChrome via tabFade) that edge fades out and a small chevron points the way. No blur; the chevrons change opacity only */
+#topbar .tb-nav.fade-r .tb-scroll{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 52px),transparent calc(100% - 12px));mask-image:linear-gradient(90deg,#000 calc(100% - 52px),transparent calc(100% - 12px))}
+#topbar .tb-nav.fade-l .tb-scroll{-webkit-mask-image:linear-gradient(90deg,transparent 12px,#000 52px);mask-image:linear-gradient(90deg,transparent 12px,#000 52px)}
+#topbar .tb-nav.fade-l.fade-r .tb-scroll{-webkit-mask-image:linear-gradient(90deg,transparent 12px,#000 52px,#000 calc(100% - 52px),transparent calc(100% - 12px));mask-image:linear-gradient(90deg,transparent 12px,#000 52px,#000 calc(100% - 52px),transparent calc(100% - 12px))}
+#topbar .tb-fade{display:block;position:absolute;z-index:2;inset:0;pointer-events:none}
+#topbar .tb-fade::before,#topbar .tb-fade::after{content:"";position:absolute;top:50%;width:8px;height:8px;margin-top:-4px;border:solid var(--ink);border-width:2px 2px 0 0;border-radius:1px;opacity:0;transition:opacity var(--dur-1) linear}
+#topbar .tb-fade::before{right:12px;transform:rotate(45deg)}
+#topbar .tb-fade::after{left:12px;transform:rotate(-135deg)}
+#topbar .tb-nav.fade-r .tb-fade::before,#topbar .tb-nav.fade-l .tb-fade::after{opacity:1}
+#topbar .tb-tab>span:not(.rdot){display:inline}
+#topbar .tb-coins{height:38px;padding:0 12px}
+#topbar .tb-chip{height:44px;min-width:44px;padding:0 5px;justify-content:center}
+#topbar .tb-gear{width:44px;height:44px}
+#topbar .tb-menu{position:fixed;left:12px;right:12px;top:calc(var(--tb-h) + env(safe-area-inset-top,0px) - 4px)}
+#topbar .tb-pop{position:fixed;left:12px;right:12px;top:56px;width:auto}
+}
+
+/* ---------- accessibility and quality tiers ---------- */
+@media (prefers-contrast:more){
+#topbar{background:#15130F;border-bottom-color:rgba(255,255,255,.55)}
+#topbar .pill,.pill.v6{border-color:rgba(255,255,255,.55)}
+}
+/* Low and Potato: no lift, no stagger; state changes are colour and opacity at 120 ms */
+body.lite #topbar .tb-tab,body.lite #topbar .tb-chip,body.lite #topbar .tb-gear,body.lite .press{transform:none;transition:color 120ms linear,background-color 120ms linear,opacity 120ms linear}
+body.lite #topbar .tb-tab:hover:not([aria-current]){color:var(--ink)}
+body.lite #topbar .tb-tab:active,body.lite #topbar .tb-chip:active,body.lite #topbar .tb-gear:active,body.lite .press:active{transform:none}
+/* reduced motion: slides, pops, fades and the entrance are instant (style.css:291 also zeroes durations globally; this does not rely on it) */
+@media (prefers-reduced-motion:reduce){
+#topbar,#topbar *,#topbar *::before,.ink,.press,.pip-bar>i::after{transition:none!important;animation:none!important}
+#topbar .tb-tab:hover,#topbar .tb-tab:active,#topbar .tb-chip:active,#topbar .tb-gear:active,.press:hover,.press:active{transform:none}
+.enter .stagger>*{animation:none}
+}
+
+/* lobby: Low and Potato have no lift or stagger and fade states at 120 ms; reduced motion makes the slide and the fades instant */
+body.lite #lobby .lm,body.lite #lobby .press,body.lite .mc-sw button,body.lite #lobby .mc-body .seg .b{transform:none;transition:opacity 120ms linear}
+body.lite .lm-hl{transition:none}
+@media (prefers-reduced-motion:reduce){
+.lm-hl,#lobby .lm,#lobby .lm>.ic,.mc-sw button,.mc-sw button::before,#lobby .mc-body .seg .b,#lobby .mc-body .seg .b::before,#lobby .mc-body .pmodes .b,#lobby .mc-body .pmodes .b::before,.lb-cu .lb-cv,.lb .press{transition:none!important;animation:none!important}
+}
+
+/* ================= shop (UI phase A, task 3) =================
+   One blurred surface: the .sheet of #pg (glass.css). Everything inside is a solid translucent fill. */
+/* the page behind the sheet: the mock's flat olive dim instead of the old navy .ov radial (opaque on Low, reduced transparency and phones, see below) */
+body.ui-bar:not(.lite) #pg[data-pg="shop"]{background:rgba(21,19,15,.55)}
+/* the sheet is the one blurred surface; glass.css would draw it navy (--g-fill) with a brighter rim and a brightness() cut, so it takes the v6 glass recipe here (the blur itself still comes from glass.css's .gl rule through --g-blur, which keeps the blur budget at one panel) */
+#pg[data-pg="shop"] .sheet{border-radius:30px;--g-blur:blur(18px) saturate(1.4);background:var(--glass-sheen),var(--glass-fill);border:1px solid var(--rim);border-top-color:var(--rim);box-shadow:inset 0 1px 0 var(--rim-top),0 24px 60px rgba(0,0,0,.35);color:var(--ink)}
+body.lite #pg[data-pg="shop"] .sheet{background:var(--glass-solid)!important}
+#pg[data-pg="shop"] .sheet :is(p,small,label,h2,h3,.sv){text-shadow:none}
+#pg[data-pg="shop"] .sh-h h2{font-family:var(--f-display);font-weight:400;font-size:38px;line-height:1;letter-spacing:0;text-transform:none}
+#pg[data-pg="shop"] .sh-h{border-bottom-color:rgba(255,255,255,.08)}
+#pg[data-pg="shop"] .sh-b{padding:20px 28px 26px;gap:0}
+.shp{--ink:#F2EBDD;--ac:#FF7A1A;--ok:#86efac;--gold:#F5B73B;display:flex;flex-direction:column;gap:16px;color:var(--ink);min-width:0}
+.shp button{font:inherit}
+.shp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.shp-hl{display:flex;align-items:center;gap:20px;min-width:0}
+.shp-crumb{color:var(--ink-2);font-size:13px;white-space:nowrap}
+.shp .shtabs{margin:0;padding:3px;border-radius:22px;background:rgba(0,0,0,.28);border:0;gap:4px}
+.shp .shtabs .b{min-height:38px;height:38px;padding:0 18px;border-radius:19px;font-size:16px;font-weight:500;color:var(--ink-2);background:transparent;border-color:transparent;box-shadow:none}
+.shp .shtabs .b.on{font-weight:600;color:var(--ink)}
+.shp .shtabs:not(.glided) .b.on{background:rgba(255,122,26,.2)!important;border-color:rgba(255,122,26,.7)!important}
+.shp .shtabs .gthumb{background:rgba(255,122,26,.2);border:1px solid rgba(255,122,26,.7);border-radius:19px}
+.shp .shtabs .b em,.shp-chips .b em{font-style:normal;font-weight:500;color:var(--ink-2);font-size:.9em;margin-left:2px}
+.shp .shtabs .gly{display:none} /* the mock's section tabs are plain words */
+.shp-wl{height:42px;padding:0 16px;border-radius:21px;background:var(--pill);border:1px solid rgba(255,255,255,.1);color:var(--ink);font-size:16px;font-weight:600;gap:8px;flex:none;display:inline-flex;align-items:center;cursor:pointer}
+.shp-wl em{font-style:normal;font-weight:500;color:var(--ink-2)}
+.shp-wl[aria-pressed="true"]{background:rgba(255,122,26,.2);border-color:rgba(255,122,26,.7)}
+.shp-hi{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.shp-wl[aria-pressed="true"] .shp-hi,.shp-heart.on .shp-hi{fill:var(--ac);stroke:var(--ac)}
+.shp-chips{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.shp-cats,.shp-flt{display:flex;gap:8px;min-width:0}
+.shp-flt{margin-left:auto;flex:none}
+.shp-chips .b{height:40px;min-height:40px;padding:0 16px;border-radius:20px;font-size:15px;font-weight:500;white-space:nowrap;background:rgba(21,19,15,.5);border:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:var(--ink)}
+.shp-flt .b{height:34px;min-height:34px;padding:0 13px;font-size:14px}
+.shp .shtabs .b.on em,.shp-chips .b.on em{color:var(--ink)}
+.shp-chips .b.on{font-weight:600;background:rgba(255,122,26,.2);box-shadow:inset 0 0 0 1px rgba(255,122,26,.7)}
+.shp-body{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;min-width:0}
+.shp-main{min-width:0;display:flex;flex-direction:column;gap:16px}
+.shp-main #reelbox:empty{display:none}
+.shp-main #reelbox .stg0{margin:0}
+.shp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.shp-grid .lke{grid-column:1/-1}
+/* cards: one solid translucent fill, a rim ring that fades in with opacity, a state strip along the bottom edge */
+.shc{position:relative;overflow:hidden;box-sizing:border-box;min-height:206px;padding:14px 14px 0;border-radius:18px;border:0;text-align:left;display:flex;flex-direction:column;background:rgba(21,19,15,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--dur-1) var(--ease-out)}
+.shc::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px var(--ac);opacity:0;pointer-events:none;transition:opacity var(--dur-1) linear}
+.shc.sel{background:rgba(255,122,26,.1);transform:scale(1.01)}
+.shc.sel::after{opacity:1}
+.shc:active{transform:scale(.98);transition-duration:90ms}
+.shc-pv{display:block;height:84px;border-radius:12px;background:rgba(0,0,0,.28);overflow:hidden}
+.shc .th{height:84px;border:0;border-radius:12px;background:transparent}
+.shc .th img{padding:4px}
+.shc.lock .shc-pv{opacity:.62}
+.shc-n{display:block;margin-top:12px;font-family:var(--f-cap);font-size:20px;line-height:1.1;letter-spacing:.06em;text-transform:uppercase;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shc-r{display:block;margin-top:3px;font-size:13px;color:var(--rc,var(--ink-3))}
+.shc-st{margin:auto -14px 0;height:38px;display:flex;align-items:center;justify-content:center;gap:8px;font-family:var(--f-cap);font-size:16px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.shc-st .ic{flex:none;width:15px;height:15px}
+.shc-st.st-own,.shc-st.st-eq{background:rgba(134,239,172,.14);color:var(--ok)}
+.shc-st.st-eq{background:rgba(134,239,172,.24)}
+.shc-st.st-buy{background:rgba(255,122,26,.2);color:var(--ink)}
+.shc-st.st-buy .ic{color:var(--gold)}
+.shc.sel .shc-st.st-buy{background:var(--ac);color:#15130F}
+.shc.sel .shc-st.st-buy .ic{color:#15130F}
+.shc-st.st-need,.shc-st.st-case{background:rgba(255,255,255,.06);color:var(--ink-3)}
+.shc-art{display:grid;place-items:center;background:radial-gradient(90% 120% at 50% 0%,color-mix(in srgb,var(--cc) 46%,transparent),rgba(0,0,0,.3) 72%)}
+.shc-art .gly,.shp-art .gly{width:54px;height:54px;color:var(--cc);filter:drop-shadow(0 6px 16px color-mix(in srgb,var(--cc) 60%,transparent))}
+.shp-art{background:radial-gradient(90% 120% at 50% 0%,color-mix(in srgb,var(--cc) 46%,transparent),rgba(0,0,0,.3) 72%)!important}
+.shp-art .gly{width:72px;height:72px}
+.shp-fc{height:42px;padding:0 16px;border-radius:21px;background:rgba(21,19,15,.5);border:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:var(--ink);font-size:15px;font-weight:500;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;cursor:pointer;flex:none;transition:transform var(--dur-1) var(--ease-out)}
+.shp-fc .gly{width:18px;height:18px;color:#fb7185}
+.shp-fc em{font-style:normal;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px}
+.shp-fc em .ic{width:15px;height:15px;color:var(--gold)}
+.shp-fc.sel{font-weight:600;background:rgba(255,122,26,.2);box-shadow:inset 0 0 0 1px rgba(255,122,26,.7)}
+.shp-fc:active{transform:scale(.97)}
+/* collection bar */
+.shp-coll{display:flex;align-items:center;gap:14px;min-height:44px}
+.shp-cap{min-width:0;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.shp-pgn{white-space:nowrap;color:var(--ink-3);font-size:13px}
+.shp-seg{flex:1;display:flex;gap:3px;min-width:60px}
+.shp-seg>i{flex:1;height:10px;border-radius:2px;background:var(--pip-off)}
+.shp-seg>i.on{background:var(--ac)}
+.shp-pgb{width:44px;height:44px;flex:none;border-radius:50%;background:var(--pill);border:1px solid rgba(255,255,255,.1);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:transform var(--dur-1) var(--ease-out),opacity var(--dur-1) linear}
+.shp-pgb[data-v="-1"] .ic{transform:rotate(90deg)}
+.shp-pgb[data-v="1"] .ic{transform:rotate(-90deg)}
+.shp-pgb:disabled{opacity:.35;cursor:default}
+.shp-pgb:active:not(:disabled){transform:scale(.95)}
+.shp-fine{color:var(--ink-3);font-size:13px;line-height:1.4}
+/* right panel */
+.shp-side{position:sticky;top:0;box-sizing:border-box;width:340px;max-height:min(580px,calc(100dvh - 310px));min-height:0;padding:22px;border-radius:22px;background:rgba(21,19,15,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);display:flex;flex-direction:column;gap:16px}
+.shp-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;display:flex;flex-direction:column;gap:12px;margin:-4px;padding:4px}
+.shp-top{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"pv pv" "hd heart";gap:16px 12px;align-items:center}
+.shp-pvw{grid-area:pv;height:104px;border-radius:14px;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.shp-pvw .th{width:100%;height:100%;border:0;border-radius:0;background:transparent}
+.shp-pvw .th img{padding:6px}
+.shp-hd{grid-area:hd;min-width:0}
+.shp-tag{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--rc);color:#15130F;font-size:12px;letter-spacing:.1em}
+.shp-name{margin:6px 0 0;font-family:var(--f-cap);font-weight:700;font-size:26px;line-height:1.15;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+.shp-heart{grid-area:heart;width:40px;height:40px;border-radius:50%;background:var(--pill);border:1px solid rgba(255,255,255,.1);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:transform var(--dur-1) var(--ease-out)}
+.shp-heart:active{transform:scale(.92)}
+.shp-more{display:flex;flex-direction:column;gap:12px}
+.shp-desc{margin:0;font-size:14px;line-height:1.45;color:var(--ink-2)}
+.shp-desc b{color:var(--ink);font-weight:600}
+.shp-note{margin:0;font-size:13px;color:var(--ink-3)}
+.shp-stats{display:flex;flex-direction:column;gap:11px}
+.shp-row{display:flex;align-items:center;gap:12px;font-size:14px}
+.shp-row span{width:84px;flex:none;color:var(--ink-2)}
+.shp-row b{min-width:52px;text-align:right;font-weight:600;white-space:nowrap}
+.shp-row .pip-bar{flex:1;gap:3px}
+.shp-row .pip-bar>i{height:8px}
+.shp-more .wshb{align-self:flex-start;min-height:40px;background:rgba(255,255,255,.06);border:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);border-radius:20px;font-size:14px;color:var(--ink)}
+.shp-opts .seg{width:100%}
+.shp-lk{align-self:flex-start;min-height:40px;padding:0 16px;border:0;border-radius:20px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.shp-more .csb{margin:0}
+.shp-more .odl{font-size:.72rem}
+.shp-empty{margin:auto;text-align:center;color:var(--ink-2);font-size:14px;line-height:1.5;padding:12px}
+.shp-foot{display:flex;flex-direction:column;gap:10px;flex:none}
+.shp-fr{display:flex;gap:8px}
+.shp .shp-q{display:flex;flex-wrap:wrap;align-items:center;gap:4px;width:100%;max-width:100%;padding:3px;border-radius:22px;background:rgba(0,0,0,.28);box-sizing:border-box}
+.shp .shp-q small{flex:1 0 100%;padding:4px 10px 0;color:var(--ink-2);font-size:13px}
+.shp .shp-q .b{flex:1;min-width:0;min-height:38px;height:38px;padding:0;border-radius:19px;font-size:15px}
+.shp .shp-q .b.on{background:rgba(255,122,26,.2);box-shadow:inset 0 0 0 1px rgba(255,122,26,.7);color:var(--ink)}
+.shp .shp-buy{flex:1;min-width:0;height:56px;min-height:56px;padding:0 16px;border-radius:28px;border:0;font-size:18px;font-weight:700;gap:10px;color:var(--ink);background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);cursor:pointer;white-space:nowrap}
+.shp .shp-buy.p{background:linear-gradient(180deg,#FF8C3A,#F26A0A);color:#15130F;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 28px rgba(255,122,26,.3)}
+.shp .shp-buy:disabled{background:rgba(255,255,255,.06);color:var(--ink-3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);cursor:default}
+.shp .shp-buy .ic{width:18px;height:18px;flex:none}
+.shp-key{display:inline-block;flex:none;margin:0;padding:2px 8px;border:0;border-radius:6px;background:rgba(21,19,15,.85);color:var(--ink);font-size:12px;letter-spacing:.1em}
+.shp-mt{display:none}
+/* the row of strengths, odds and stats scrolls inside the panel; the buy row never leaves it */
+/* motion: lift and ring only with a fine hover pointer and motion allowed */
+@media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
+body:not(.lite) .shp .shc:hover{transform:translateY(-2px)}
+body:not(.lite) .shp .shc.sel:hover{transform:translateY(-2px) scale(1.01)}
+body:not(.lite) .shp .shc:hover::after{opacity:.55}
+body:not(.lite) .shp .shc.sel:hover::after{opacity:1}
+}
+@keyframes shseg{from{transform:scaleY(.4)}}
+@media (prefers-reduced-motion:no-preference){
+body:not(.lite) .shp-seg>i.pop{animation:shseg var(--dur-1) var(--ease-out)}
+}
+.still .stagger>*{animation:none}
+body.lite .shc,body.lite .shp-pgb,body.lite .shp-heart,body.lite .shp-buy{transform:none;transition:opacity 120ms linear}
+body.lite .shc.sel{transform:none}
+body.lite .shc:active,body.lite .shp-pgb:active,body.lite .shp-heart:active{transform:none}
+body.lite .shc::after{transition:opacity 120ms linear}
+@media (prefers-reduced-motion:reduce){
+.shc,.shc::after,.shp-pgb,.shp-heart,.shp-seg>i{transition:none!important;animation:none!important}
+.shc.sel,.shc:active,.shp-pgb:active,.shp-heart:active{transform:none}
+}
+/* solid fallbacks: the shop sheet is the only blur; Low tier, reduced transparency and phones make even that opaque in glass.css / the rules above */
+@media (prefers-contrast:more){.shc,.shp-side,.shp-chips .b,.shp-wl,.shp-pgb,.shp-heart{box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}}
+/* tablet */
+@media (max-width:1180px){
+.shp-body{grid-template-columns:minmax(0,1fr) 300px;gap:18px}
+.shp-side{width:300px;padding:18px}
+.shp-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.shp-crumb{display:none}
+}
+/* touch (every html.mobile-ui size, tablets too): perPage is Infinity so the pager goes, and every tap target is 44 px or more. The phone layout (sheet dock, 2 columns) is in css/ui-v6-small.css */
+html.mobile-ui .shp-crumb,html.mobile-ui .shp-pgn,html.mobile-ui .shp-pgb,html.mobile-ui .shp-fine{display:none}
+html.mobile-ui .shp .shtabs .b{height:44px;min-height:44px;padding:0 14px;font-size:15px}
+html.mobile-ui .shp .shp-wl{height:44px;min-height:44px}
+html.mobile-ui .shp .shp-chips .b,html.mobile-ui .shp .shp-chips .shp-fc{height:44px;min-height:44px;flex:none}
+html.mobile-ui .shp .shp-heart{width:44px;height:44px}
+html.mobile-ui .shp .shp-buy{height:48px;min-height:48px;font-size:16px}
+html.mobile-ui .shp-key{display:none}
+@media (pointer:coarse){.shp-key{display:none}}
+html.mobile-ui .shp .shp-q .b{height:44px;min-height:44px;min-width:44px}
+html.mobile-ui .shp-more .wshb,html.mobile-ui .shp-lk{min-height:44px}
+
+/* "Report a problem" lives in the More menu on every page; the floating launcher stays only in the lobby, inside the key-hint bar (it used to cover page content and the shop sheet corner) */
+body.ui-bar #pg:not(.hid)~.report-launcher{display:none!important}
+body.ui-bar .report-launcher{bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+
+/* Opaque pages: Low and Potato, reduced transparency, and phones draw #pg as a solid colour with no image, so pgCovers() (js/11-main-loop.js) skips the world behind the open page
+   instead of drawing it blurred. The shop sheet drops its blur with it (the backdrop is opaque, so the blur would only cost GPU time). */
+body.lite #pg{background:#15130F;background-image:none;opacity:1}
+body.lite #pg .sheet{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+@media (prefers-reduced-transparency:reduce){
+#pg{background:#15130F;background-image:none;opacity:1}
+body.ui-bar:not(.lite) #pg[data-pg="shop"]{background:#15130F}
+#pg[data-pg="shop"] .sheet{background:var(--glass-solid)}
+#pg .sheet{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}
+@media (max-width:700px),(max-height:700px){
+html.mobile-ui #pg{background:#15130F;background-image:none;opacity:1}
+html.mobile-ui body.ui-bar:not(.lite) #pg[data-pg="shop"]{background:#15130F}
+html.mobile-ui #pg .sheet{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}
+/* the six drifting dots of a finisher picture are decoration; 8 to 39 cards of them were a lot of infinite animations, so cards keep the icon and the panel keeps the dots */
+.shc .th.fin i{display:none}

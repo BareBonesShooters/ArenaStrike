@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // npm run finish: the one command to run before a commit.
-//   check (syntax, tests, line endings, script tags, added lines) -> smoke (every mode) -> perf (budget) -> shots (visual diff)
+//   check (syntax, tests, line endings, script tags, added lines) -> smoke (every mode) -> perf (budget) -> probe-ui (lobby and shop layouts, keys, tiers; --quick: two viewports, two modes) -> shots (visual diff)
 // Stops at the first hard failure. Visual changes are not failures: they are listed for review in shots/report.html,
 // then accepted with `npm run shots -- --approve`. Ends with the changed files and a draft commit message.
 // npm run finish -- --quick   shots use one view per map
@@ -17,7 +17,7 @@ const run = (name, args) => {
   const r = spawnSync(process.execPath, args, { stdio: "inherit" });
   return r.status;
 };
-const steps = [["check", ["tools/check.mjs"]], ["smoke", ["tools/smoke.mjs"]], ["perf", ["tools/perf.mjs"]]];
+const steps = [["check", ["tools/check.mjs"]], ["smoke", ["tools/smoke.mjs"]], ["perf", ["tools/perf.mjs"]], ["probe-ui", ["tools/probe-ui.mjs", ...(quick ? ["--only=1440x900,390x844", "--modes=default,lite"] : [])]]];
 for (const [n, a] of steps) if (run(n, a)) { console.log(`\nfinish: STOPPED at ${n}. Fix the problems above and run npm run finish again.`); process.exit(1); }
 const shots = run("shots", ["tools/shots.mjs", ...(quick ? ["--quick"] : [])]);
 

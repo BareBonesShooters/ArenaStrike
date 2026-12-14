@@ -157,7 +157,10 @@ if(MAP[i])kd(MAP[i],on);
 else if(i===7)on?rd.domElement.dispatchEvent(new MouseEvent("mousedown",{button:0,bubbles:true})):dispatchEvent(new MouseEvent("mouseup",{button:0}));
 else if(i===6)on?rd.domElement.dispatchEvent(new MouseEvent("mousedown",{button:2,bubbles:true})):dispatchEvent(new MouseEvent("mouseup",{button:2}));
 else if(on&&i===2){kd("KeyR",1);kd("KeyR",0)}else if(on&&i===3){const c=slot!==1?"Digit2":"Digit1";kd(c,1);kd(c,0)}else if(on&&i===9){try{pauseGame()}catch(e){}}}}
-return{frame}})();
+// a button still held when the pause menu closes (Start, B, RT) must not fire on the first frame back in the match
+function sync(){let gp=null;try{if(navigator.getGamepads)for(const g of navigator.getGamepads())if(g&&g.connected){gp=g;break}}catch(e){}
+if(!gp)return;const B=gp.buttons||[];for(let i=0;i<B.length&&i<12;i++)if(B[i]&&(B[i].pressed||B[i].value>.5))was[i]=true}
+return{frame,sync}})();
 // base field of view is a setting (60-100, default 75)
 function baseFov(){return clamp(+S.fov||75,60,100)}
 // ---------- camera ----------
@@ -322,7 +325,7 @@ return{A,build,map:c=>R[c]||c,name,get(id){const a=A.find(x=>x[0]===id);return(S
 set(id,c){if(!S.keys||typeof S.keys!=="object")S.keys={};for(const k in S.keys)if(S.keys[k]===c&&k!==id)delete S.keys[k];const a=A.find(x=>x[0]===id);if(a&&c===a[2])delete S.keys[id];else S.keys[id]=c;build();try{sv()}catch(e){}},
 reset(){S.keys={};build();try{sv()}catch(e){}}}})();
 addEventListener("keydown",e=>{const code=e.isTrusted?Keys.map(e.code):e.code;
-if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&!(state==="pause"&&e.code==="Escape"))return; // Esc still resumes from a slider or the Graphics select in the pause menu
 // macOS swallows the keyup of every key pressed while Command is held, so Command clears the keys instead of leaving them stuck
 if(e.key==="Meta"){clearKeys();return}
 if(inspOpen){ // gun inspect panel is open
@@ -363,40 +366,44 @@ rd.domElement.addEventListener("wheel",e=>{if(!isGame())return;e.preventDefault(
 const now=performance.now();if(now-wheelT<320){wheelT=now;return}
 wheelAcc+=(e.deltaMode===1?e.deltaY*33:e.deltaY);if(Math.abs(wheelAcc)<40)return;
 wheelAcc=0;wheelT=now;slot=slot?0:1;knifeCharging=false;knifeCharge=0;VM.swap()},{passive:false});
-let leaveT=0;
-function disarmLeave(){clearTimeout(leaveT);const b=$("pleave");if(!b)return;b.classList.remove("arm");b.firstElementChild.textContent="Leave match"}
-// first press arms the button for 3 seconds, a second press inside that window really leaves
-function leaveMatch(){const b=$("pleave");if(!b.classList.contains("arm")){b.classList.add("arm");b.firstElementChild.textContent="Press again to leave";leaveT=setTimeout(disarmLeave,3000);return}disarmLeave();quit()}
+// the confirm for Leave match and Restart run lives in js/10f-pause-ui.js (PauseUI.arm: first press arms for 3 s, a second press after 400 ms confirms)
+function disarmLeave(){try{PauseUI.disarm()}catch(e){}}
+function leaveMatch(){PauseUI.askLeave(quit)}
 function pauseMeta(){let i=["Arena"];try{i=BigMap.info()}catch(e){}
-$("pmeta").innerHTML=i.map(t=>`<span class="pill">${esc(t)}</span>`).join("");$("prestart").classList.toggle("hid",mode!=="parkour")}
+$("pmeta").innerHTML=i.map(t=>`<span class="pill">${esc(t)}</span>`).join("");$("prestart").classList.toggle("hid",mode!=="parkour");try{PauseUI.runLine()}catch(e){}}
 // the power-up picker can be paused too: the pause menu opens over it and Resume goes back to the picker
 function pauseGame(kb){
 if(state!=="play"||menuOpen&&!document.querySelector("#puov:not(.out)"))return;if(CustomBattle.active){const panel=$("custom-battle-ui");if(panel)panel.hidden=true}clearKeys();Aim.release();syncSliders();try{pauseQuests()}catch(e){}
 state="pause";menuOpen=false;disarmLeave();pauseMeta();
-document.body.classList.remove("playing");show("ps");$("ps").classList.toggle("kb",!!kb);
+document.body.classList.remove("playing");show("ps");$("ps").classList.toggle("kb",!!kb);try{PauseUI.open(kb)}catch(e){}
 const q=$("pq");q.classList.add("fresh");setTimeout(()=>q.classList.remove("fresh"),900)}
 function resume(){
-if(CustomBattle.active)return CustomBattle.resume();
+try{PauseUI.close()}catch(e){}
 if(state!=="pause"&&state!=="play")return;
-if(BigMap.top)BigMap.close();state="play";if(document.querySelector("#puov:not(.out)")){menuOpen=true;show("");return}menuOpen=false;show("");document.body.classList.add("playing");Aim.reset();Aim.request();
-// 3s freeze after unpause — player and AI locked
-P.fz=Math.max(P.fz,3);lastCount=0;P.vx=P.vz=0;clearKeys();flash("3",500);snd("tick")}
+if(state==="play"&&!menuOpen)return; // already playing: a second Esc, B or Start in the same moment must not restart the 3 s freeze (the custom battle path too)
+if(CustomBattle.active){try{Pad.sync()}catch(e){}CustomBattle.resume();try{PauseUI.restore("cb")}catch(e){}return}
+if(BigMap.top)BigMap.close();state="play";if(document.querySelector("#puov:not(.out)")){menuOpen=true;show("");try{PauseUI.restore("puov")}catch(e){}return}menuOpen=false;show("");document.body.classList.add("playing");Aim.reset();Aim.request();
+// 3s freeze after unpause — player and AI locked; the countdown shows in #ps-cd (PauseUI), numerals fed from the freeze tick in js/07-actions-update-hud.js
+P.fz=Math.max(P.fz,3);lastCount=0;P.vx=P.vz=0;clearKeys();try{Pad.sync()}catch(e){}
+try{PauseUI.begin()}catch(e){flash("3",500)}snd("tick")}
 function quit(){
 try{if(typeof Net!=="undefined"&&Net.ready)Net.exitMatch()}catch(e){}
 try{Party.leave();corrReset()}catch(e){}
 {const o=$("puov");if(o)o.remove()}
 try{if(typeof PK!=="undefined"&&PK.st){if(PK.st.ghost){sc.remove(PK.st.ghost);disposeGeo(PK.st.ghost);PK.st.ghost=null}} }catch(e){}
 try{clearEnts()}catch(e){}
-BigMap.close();Aim.release();menuOpen=false;state="lobby";mode="";document.body.classList.remove("playing","edge");
+try{PauseUI.end()}catch(e){}BigMap.close();Aim.release();menuOpen=false;state="lobby";mode="";document.body.classList.remove("playing","edge");
 $("hud").classList.add("hid");hide("ps",true);clearKeys();Fx.clear();clearGrenPrev();
 try{if(bossEl)bossEl.style.display="none"}catch(e){}
 lobbyUI();show("lobby");toast("Back in lobby")}
-function restartMatch(){
+// while the pause menu is open the button asks first (press again); the T key in a run restarts at once, as before
+function restartMatch(){if(mode==="parkour"&&state==="pause"&&$("prestart")&&!$("prestart").classList.contains("hid"))return PauseUI.askRestart(restartNow);restartNow()}
+function restartNow(){
 if(mode!=="parkour")return;
 if(state!=="play"&&state!=="pause")return;
 if(menuOpen&&document.getElementById("puov"))return;
 clearKeys();clearGrenPrev();knifeCharging=false;knifeCharge=0;
-Aim.release();menuOpen=false;document.body.classList.remove("playing");
+try{PauseUI.end()}catch(e){}Aim.release();menuOpen=false;document.body.classList.remove("playing");
 try{if(typeof PK!=="undefined"&&PK.st&&PK.st.ghost){sc.remove(PK.st.ghost);disposeGeo(PK.st.ghost);PK.st.ghost=null}}catch(e){}
 flash("Restarting…",600);setTimeout(()=>{pkPicked=true;startGame0("parkour")},60)}
 

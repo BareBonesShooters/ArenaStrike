@@ -155,7 +155,7 @@ async function offlineSecondVisit(browser, gameUrl, profile, label) {
     await page.goto(gameUrl + "index.html", { waitUntil: "commit", timeout: TIMEOUT }).catch(() => {});
     const second = await waitMark(page, "as3d-playable", TIMEOUT);
     const serverRequests = server.hits.length, pageRequests = net.requests.length - before;
-    const base = BASELINE[label]?.requests ?? 73, limit = Math.floor(base / 4);
+    const base = BASELINE[label]?.requests ?? 81, limit = Math.floor(base / 4);
     await sleep(SETTLE);
     // offline
     await cdp.send("Network.clearBrowserCache");
