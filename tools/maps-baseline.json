@@ -1,0 +1,406 @@
+{
+ "note": "Made by node tools/probe-maps.mjs --approve: draw calls, triangles (centre view) and collision signature per tier and map, seed 777. Compared by node tools/probe-maps.mjs against tools/maps-budget.json.",
+ "made": "2026-12-15",
+ "data": {
+  "high autumn": {
+   "calls": 38,
+   "tris": 85008,
+   "collision": "e95170f7"
+  },
+  "high desert": {
+   "calls": 38,
+   "tris": 85296,
+   "collision": "f6fd3d70"
+  },
+  "high frost": {
+   "calls": 38,
+   "tris": 87019,
+   "collision": "f87c00b0"
+  },
+  "high lv:corrupt": {
+   "calls": 28,
+   "tris": 28996,
+   "collision": "4b6ef49c"
+  },
+  "high lv:dunes": {
+   "calls": 29,
+   "tris": 65116,
+   "collision": "eed83b87"
+  },
+  "high lv:forge": {
+   "calls": 34,
+   "tris": 62160,
+   "collision": "a3dc65fa"
+  },
+  "high lv:frost": {
+   "calls": 27,
+   "tris": 72306,
+   "collision": "a242e16e"
+  },
+  "high lv:hollow": {
+   "calls": 31,
+   "tris": 67396,
+   "collision": "dff8ab57"
+  },
+  "high lv:spire": {
+   "calls": 27,
+   "tris": 31352,
+   "collision": "e57e50c6"
+  },
+  "high lv:swamp": {
+   "calls": 30,
+   "tris": 77520,
+   "collision": "78da9d98"
+  },
+  "high lv:temple": {
+   "calls": 29,
+   "tris": 50480,
+   "collision": "2ac9877f"
+  },
+  "high meadow": {
+   "calls": 41,
+   "tris": 155363,
+   "collision": "1afdf7ad"
+  },
+  "high neon": {
+   "calls": 36,
+   "tris": 93605,
+   "collision": "b6c6b851"
+  },
+  "high ruin": {
+   "calls": 34,
+   "tris": 25350,
+   "collision": "a278954e"
+  },
+  "high sunset": {
+   "calls": 38,
+   "tris": 84629,
+   "collision": "9f962344"
+  },
+  "high toxic": {
+   "calls": 36,
+   "tris": 85152,
+   "collision": "f6fd3d70"
+  },
+  "low autumn": {
+   "calls": 11,
+   "tris": 39032,
+   "collision": "ca8a3ba4"
+  },
+  "low desert": {
+   "calls": 11,
+   "tris": 38806,
+   "collision": "94c29aff"
+  },
+  "low frost": {
+   "calls": 11,
+   "tris": 38996,
+   "collision": "763c03b5"
+  },
+  "low lv:corrupt": {
+   "calls": 10,
+   "tris": 12740,
+   "collision": "54621903"
+  },
+  "low lv:dunes": {
+   "calls": 9,
+   "tris": 21218,
+   "collision": "e2acb4ff"
+  },
+  "low lv:forge": {
+   "calls": 8,
+   "tris": 11086,
+   "collision": "8581ef6e"
+  },
+  "low lv:frost": {
+   "calls": 11,
+   "tris": 21260,
+   "collision": "4de0becb"
+  },
+  "low lv:hollow": {
+   "calls": 20,
+   "tris": 18492,
+   "collision": "3062261c"
+  },
+  "low lv:spire": {
+   "calls": 9,
+   "tris": 12286,
+   "collision": "abdc0269"
+  },
+  "low lv:swamp": {
+   "calls": 13,
+   "tris": 24254,
+   "collision": "f7c69d23"
+  },
+  "low lv:temple": {
+   "calls": 11,
+   "tris": 21510,
+   "collision": "be1fa262"
+  },
+  "low meadow": {
+   "calls": 11,
+   "tris": 38846,
+   "collision": "ea441da6"
+  },
+  "low neon": {
+   "calls": 11,
+   "tris": 44419,
+   "collision": "a6a44604"
+  },
+  "low ruin": {
+   "calls": 34,
+   "tris": 13430,
+   "collision": "36e13699"
+  },
+  "low sunset": {
+   "calls": 11,
+   "tris": 38999,
+   "collision": "61d4eebf"
+  },
+  "low toxic": {
+   "calls": 11,
+   "tris": 38806,
+   "collision": "94c29aff"
+  },
+  "medium autumn": {
+   "calls": 25,
+   "tris": 79131,
+   "collision": "32f3b1b7"
+  },
+  "medium desert": {
+   "calls": 25,
+   "tris": 79400,
+   "collision": "56c5b377"
+  },
+  "medium frost": {
+   "calls": 25,
+   "tris": 77980,
+   "collision": "88ad873d"
+  },
+  "medium lv:corrupt": {
+   "calls": 15,
+   "tris": 23063,
+   "collision": "d79878ed"
+  },
+  "medium lv:dunes": {
+   "calls": 15,
+   "tris": 57733,
+   "collision": "f28730b6"
+  },
+  "medium lv:forge": {
+   "calls": 16,
+   "tris": 60419,
+   "collision": "88414d28"
+  },
+  "medium lv:frost": {
+   "calls": 16,
+   "tris": 63123,
+   "collision": "d90b81ee"
+  },
+  "medium lv:hollow": {
+   "calls": 20,
+   "tris": 61699,
+   "collision": "bd134dec"
+  },
+  "medium lv:spire": {
+   "calls": 14,
+   "tris": 27187,
+   "collision": "bf112dd9"
+  },
+  "medium lv:swamp": {
+   "calls": 17,
+   "tris": 70887,
+   "collision": "867e8b4b"
+  },
+  "medium lv:temple": {
+   "calls": 17,
+   "tris": 47005,
+   "collision": "24e5d272"
+  },
+  "medium meadow": {
+   "calls": 28,
+   "tris": 124159,
+   "collision": "73ca1355"
+  },
+  "medium neon": {
+   "calls": 23,
+   "tris": 87536,
+   "collision": "1e3c8af9"
+  },
+  "medium ruin": {
+   "calls": 27,
+   "tris": 22675,
+   "collision": "5a51321e"
+  },
+  "medium sunset": {
+   "calls": 25,
+   "tris": 79563,
+   "collision": "1b9515bf"
+  },
+  "medium toxic": {
+   "calls": 23,
+   "tris": 79256,
+   "collision": "56c5b377"
+  },
+  "potato autumn": {
+   "calls": 11,
+   "tris": 34967,
+   "collision": "be4aa09a"
+  },
+  "potato desert": {
+   "calls": 11,
+   "tris": 35440,
+   "collision": "58539e3b"
+  },
+  "potato frost": {
+   "calls": 11,
+   "tris": 34958,
+   "collision": "7634ff98"
+  },
+  "potato lv:corrupt": {
+   "calls": 10,
+   "tris": 11170,
+   "collision": "62f38134"
+  },
+  "potato lv:dunes": {
+   "calls": 7,
+   "tris": 16290,
+   "collision": "986aded5"
+  },
+  "potato lv:forge": {
+   "calls": 9,
+   "tris": 8768,
+   "collision": "e421a98d"
+  },
+  "potato lv:frost": {
+   "calls": 10,
+   "tris": 15168,
+   "collision": "8c96aeb1"
+  },
+  "potato lv:hollow": {
+   "calls": 14,
+   "tris": 15512,
+   "collision": "2f2b5071"
+  },
+  "potato lv:spire": {
+   "calls": 9,
+   "tris": 10474,
+   "collision": "4e4f869d"
+  },
+  "potato lv:swamp": {
+   "calls": 11,
+   "tris": 19544,
+   "collision": "e6bffbc4"
+  },
+  "potato lv:temple": {
+   "calls": 10,
+   "tris": 15616,
+   "collision": "c5aac64d"
+  },
+  "potato meadow": {
+   "calls": 11,
+   "tris": 35055,
+   "collision": "a6d69f95"
+  },
+  "potato neon": {
+   "calls": 11,
+   "tris": 40758,
+   "collision": "2e3ba1e5"
+  },
+  "potato ruin": {
+   "calls": 22,
+   "tris": 11373,
+   "collision": "0795eafd"
+  },
+  "potato sunset": {
+   "calls": 11,
+   "tris": 35055,
+   "collision": "a6d69f95"
+  },
+  "potato toxic": {
+   "calls": 11,
+   "tris": 35440,
+   "collision": "58539e3b"
+  },
+  "ultra autumn": {
+   "calls": 54,
+   "tris": 142092,
+   "collision": "c378b3e7"
+  },
+  "ultra desert": {
+   "calls": 54,
+   "tris": 142052,
+   "collision": "e71a396f"
+  },
+  "ultra frost": {
+   "calls": 54,
+   "tris": 142864,
+   "collision": "6ac03894"
+  },
+  "ultra lv:corrupt": {
+   "calls": 42,
+   "tris": 55126,
+   "collision": "3fab3bc0"
+  },
+  "ultra lv:dunes": {
+   "calls": 41,
+   "tris": 112360,
+   "collision": "9e08c9c6"
+  },
+  "ultra lv:forge": {
+   "calls": 42,
+   "tris": 104020,
+   "collision": "98779de3"
+  },
+  "ultra lv:frost": {
+   "calls": 42,
+   "tris": 122820,
+   "collision": "cf9840e9"
+  },
+  "ultra lv:hollow": {
+   "calls": 49,
+   "tris": 112490,
+   "collision": "1377e90a"
+  },
+  "ultra lv:spire": {
+   "calls": 40,
+   "tris": 57258,
+   "collision": "8674a803"
+  },
+  "ultra lv:swamp": {
+   "calls": 44,
+   "tris": 139706,
+   "collision": "e0d0c60e"
+  },
+  "ultra lv:temple": {
+   "calls": 43,
+   "tris": 104350,
+   "collision": "6cb25c7f"
+  },
+  "ultra meadow": {
+   "calls": 56,
+   "tris": 233806,
+   "collision": "0d40c56d"
+  },
+  "ultra neon": {
+   "calls": 52,
+   "tris": 154686,
+   "collision": "4d47d384"
+  },
+  "ultra ruin": {
+   "calls": 98,
+   "tris": 48692,
+   "collision": "75ab0446"
+  },
+  "ultra sunset": {
+   "calls": 54,
+   "tris": 142086,
+   "collision": "d49ab78e"
+  },
+  "ultra toxic": {
+   "calls": 52,
+   "tris": 141908,
+   "collision": "e71a396f"
+  }
+ }
+}

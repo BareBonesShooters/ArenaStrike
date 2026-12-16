@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // npm run perf: measures draw calls, triangles and GPU frame time per quality tier on fixed camera views,
 // and compares with tools/perf-baseline.json (committed, so every session shares the same budget).
+//   (frost and desert are also measured on Medium and Low; npm run perf -- --approve-new adds views that have no baseline row yet)
 //   fails when draw calls or triangles grow more than 10% on any tier,
 //   or frame time grows more than 25% (and over 0.5 ms) on Low or Potato.
 // npm run perf -- --approve    record the current numbers as the new baseline (do this when a cost increase is intended)
@@ -11,15 +12,17 @@ import { openGame, freezeLoop, ROOT } from "./lib/browser.mjs";
 import { TIER_NAMES, renderView } from "./lib/scene.mjs";
 
 const argv = process.argv.slice(2);
-const approve = argv.includes("--approve");
+const approve = argv.includes("--approve"), approveNew = argv.includes("--approve-new");
 const MAPS = ["meadow", "ruin", "lv:hollow", "lv:forge"], VIEWS = ["eye", "overview"], RUNS = 5;
+// scenery-terrain stages (js/03b-terrain.js, Medium and up only): measured on Medium and Low, where the budget matters most
+const TERRAIN = { maps: ["frost", "desert"], tiers: [2, 3] };
 const FILE = path.join(ROOT, "tools", "perf-baseline.json");
 const t0 = Date.now();
 const cur = {};
 for (let tier = 0; tier < 5; tier++) {
   const g = await openGame({ tier });
   await freezeLoop(g.page);
-  for (const map of MAPS) for (const view of VIEWS) {
+  for (const map of TERRAIN.tiers.includes(tier) ? [...MAPS, ...TERRAIN.maps] : MAPS) for (const view of VIEWS) {
     const ms = []; let r;
     for (let i = 0; i < RUNS; i++) { r = await renderView(g.page, { map, view, tier, png: false, reps: 20 }); ms.push(r.ms); }
     ms.sort((a, b) => a - b);
@@ -35,7 +38,13 @@ if (approve || !fs.existsSync(FILE)) {
   console.log(`perf: baseline written to tools/perf-baseline.json (${Object.keys(cur).length} views)`);
   process.exit(0);
 }
-const base = JSON.parse(fs.readFileSync(FILE, "utf8")).data;
+const baseDoc = JSON.parse(fs.readFileSync(FILE, "utf8")), base = baseDoc.data;
+if (approveNew) { // add only the views that have no baseline row yet; existing rows keep their numbers
+  const fresh = Object.keys(cur).filter(k => !base[k]);
+  for (const k of fresh) base[k] = cur[k];
+  fs.writeFileSync(FILE, JSON.stringify(baseDoc, null, 1) + "\n");
+  console.log(`perf: ${fresh.length} new views added to tools/perf-baseline.json, existing rows untouched`);
+}
 const fails = [], lines = [];
 for (const [k, c] of Object.entries(cur)) {
   const b = base[k]; if (!b) { lines.push(`  new   ${k}`); continue; }

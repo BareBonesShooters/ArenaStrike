@@ -6,7 +6,7 @@ id:"forge",deck:"metal",n:"Molten Forge",tag:"The mountain is bleeding fire",mod
 theme:{light:{fill:.55,cool:.27,bounce:.24},sky:[0x14100e,0x5a1a10,0xff7a2a],cloud:.6,cc:[.42,.28,.24],stars:.2,sun:{c:0xff7a3a,i:1.05,d:[.5,.18,.6]},hemi:[0xffa06a,0x4a2a1c,.95],fog:[0x5a2414,35,150],
 gr:{base:"#3a2c24",v:["#30241e","#44342a","#4a3424","#3a2a20"],path:"#3a2a20",edge:"#150f0c",plaza:"#2e2622"},roads:false,
 wall:0x4a3a34,trim:0x2a1e1a,house:[0x2e2624,0x3a2e2a,0x262020],roof:[0x1a1412,0x221a18],leaf:[0x2a1a10],trunk:0x1a1210,mount:[0x140e0c,0x1e1614],win:0xff8a2a,lamp:0xff7a2a,night:.35,
-motes:[0xffa040,.14,.85,8,1]},
+motes:[0xffa040,.14,.85,8,1],fxMotes:true,noHazeBand:true},
 // ground: black basalt with ash grey patches, three lava rivers with dark red edges, and glowing cracks
 paint(g,N,k,rng){
 for(let i=0;i<50;i++){const x=rng()*N,y=rng()*N,rx=(2+rng()*3)*k,ry=(1.5+rng()*2)*k;g.fillStyle=rng()<.5?"rgba(120,116,112,.22)":"rgba(90,86,84,.25)";g.beginPath();g.ellipse(x,y,rx,ry,rng()*3,0,6.283);g.fill()}
@@ -27,11 +27,19 @@ const {P,blk,reg,free,place,rr,pick,rng,glow,lerpC,PI}=c;
 const basalt=[0x3a3a40,0x34343a,0x2e2e34],iron=0x3a3430,wood=0x3a2a1e;
 // lean a vertical piece toward direction d by th radians: returns [rx,rz] for P
 const tilt=(d,th)=>[Math.sin(d)*th,-Math.cos(d)*th];
-// lava pool decal: dark rim, bright orange body, yellow core (no collision, no free check)
-const lavaDecal=(x,z,r,halo)=>{P("cyl",x,.02,z,r*2.4,.03,r*2.4,0x4a0a00,0,1);P("cyl",x,.05,z,r*2,.05,r*2,0xff6a1a,0,1,glow);P("cyl",x,.07,z,r*1.2,.04,r*1.2,0xffd24a,0,1,glow);if(halo)c.halo(x,.5,z,0xff7a2a,r*2.6,.5)};
-const pool=(x,z,r,halo)=>{if(!free(x,z,r+.5))return false;lavaDecal(x,z,r,halo);return true};
+// lava pool decal: dark rim, bright orange body, yellow core (no collision, no free check).
+// With MapFx (Medium and up) the body and core are the animated lava liquid instead (one instanced mesh over every pool and channel); the dark rim stays.
+// The static body and core are still built, in the same order, whenever MapFx is missing or says no (Low and Potato), and as a fallback if the liquid comes back null.
+const LQ=!!(c.fx&&c.fx.tierOk(2)),lava=[],late=[],pools=[];let burn=0;
+const lavaDecal=(x,z,r,halo)=>{P("cyl",x,.02,z,r*2.4,.03,r*2.4,0x4a0a00,0,1);
+const top=()=>{P("cyl",x,.05,z,r*2,.05,r*2,0xff6a1a,0,1,glow);P("cyl",x,.07,z,r*1.2,.04,r*1.2,0xffd24a,0,1,glow)};
+if(LQ){lava.push({x,z,w:r*2,d:r*2,ry:0});late.push(top)}else top();
+if(halo)c.halo(x,.5,z,0xff7a2a,r*2.6,.5)};
+const pool=(x,z,r,halo)=>{if(!free(x,z,r+.5))return false;lavaDecal(x,z,r,halo);pools.push({x,z,r});return true};
 // lava channel: a long glowing strip across the ground
-const channel=(x,z,ry,len)=>{if(!free(x,z,len/2))return false;P("box",x,.02,z,len,.03,1.9,0x4a0a00,ry,1);P("box",x,.05,z,len,.05,1.1,0xff6a1a,ry,1,glow);P("box",x,.07,z,len*.9,.03,.45,0xffd24a,ry,1,glow);return true};
+const channel=(x,z,ry,len)=>{if(!free(x,z,len/2))return false;P("box",x,.02,z,len,.03,1.9,0x4a0a00,ry,1);
+const top=()=>{P("box",x,.05,z,len,.05,1.1,0xff6a1a,ry,1,glow);P("box",x,.07,z,len*.9,.03,.45,0xffd24a,ry,1,glow)};
+if(LQ){lava.push({x,z,w:len*.98,d:1.45,ry});late.push(top)}else top();return true};
 // basalt hex-column cluster: tall ones are solid, low ones are walkable steps
 const columns=(x,z)=>{if(!free(x,z,3))return false;const n=3+Math.floor(rng()*4);for(let i=0;i<n;i++){const cx=x+rr(-1.6,1.6),cz=z+rr(-1.6,1.6),h=rr(.3,3.6),r=rr(.45,.7),col=pick(basalt);
 if(h<=.5)blk(cx,cz,r*2,h,r*2,col,.6);
@@ -80,7 +88,7 @@ for(let i=0;i<4;i++){const q=L(-len/2+.6+i*(len-1.2)/3,0);P("cyl",q[0],y,q[1],.5
 {const q=L(len*.15,0);P("box",q[0],y,q[1],.06,.06,.56,0xff5a14,ry+PI/2,1,glow);const v=L(-len*.2,0);P("cyl",v[0],y+.42,v[1],.08,.3,.08,iron,ry,.8);P("cyl",v[0],y+.6,v[1],.4,.05,.4,0xa8281c,ry,.8)}return true};
 // iron brazier: three legs, a glowing bowl of coals and a soft flame halo
 const brazier=(x,z)=>{if(!free(x,z,.9))return false;reg(x,z,.8,.8,1.2,1);for(let i=0;i<3;i++){const a=i*2.094;P("box",x+Math.cos(a)*.3,.45,z+Math.sin(a)*.3,.07,.9,.07,iron,0,.8,null,Math.sin(a)*.2,-Math.cos(a)*.2)}
-P("cyl",x,1,z,.9,.28,.9,0x2a2420,0,.8);P("cyl",x,1.15,z,.72,.06,.72,0xff7a1a,0,1,glow);P("cone",x,1.45,z,.36,.6,.36,0xffb040,0,1,glow);c.halo(x,1.6,z,0xff8a2a,2.2,.55);c.light(x,1.7,z,0xff7a2a,1,10,true);return true};
+P("cyl",x,1,z,.9,.28,.9,0x2a2420,0,.8);P("cyl",x,1.15,z,.72,.06,.72,0xff7a1a,0,1,glow);P("cone",x,1.45,z,.36,.6,.36,0xffb040,0,1,glow);c.halo(x,1.6,z,0xff8a2a,2.2,.55);if(!c.light(x,1.7,z,0xff7a2a,1,10,true)&&burn>0){burn--;rng()}return true}; // a brazier that lost its lamp to a lava lamp still takes the rng draw it always took (the collision stream stays identical)
 // smelter stacks rising past the far wall: tall brick chimneys with a hot glowing rim and a smoke plume (scenery only, outside the arena)
 if(RICH){let sd=917;const sr=()=>(sd=(sd*16807)%2147483647)/2147483647;for(let i=0;i<4;i++){const a=i*1.571+sr()*.5+.4,R2=c.H+5+sr()*4,sx=Math.cos(a)*R2,sz=Math.sin(a)*R2,hh=13+sr()*6;
 P("cyl",sx,hh/2,sz,2.4,hh,2.4,0x3a2a24,0,.7);for(let k=1;k<4;k++)P("cyl",sx,hh*k/4,sz,2.6,.3,2.6,0x241a16,0,.8);P("cyl",sx,hh+.05,sz,2.1,.1,2.1,0xff6a1a,0,1,glow);
@@ -103,10 +111,17 @@ place(c.pc(RICH?5:4),(x,z)=>anvil(x,z),6);
 place(c.pc(6),(x,z)=>columns(x,z),6);
 place(c.pc(8),(x,z)=>obsidian(x,z),6);
 place(c.pc(6),(x,z)=>pool(x,z,rr(2,3.6),rng()<.5),6);
+// NOTE: any new c.light(..., true) in this level must stay before the brazier block (the `burn` count above pays back the rng draws of braziers that lose their lamp); tests/levels.test.cjs pins it.
+// real light over the three biggest pools (High and up, through the existing extra-lamp rule): they use the looks stream, and each one a brazier loses below is paid back with its rng draw
+if(LQ)for(const q of pools.slice().sort((a,b)=>b.r-a.r).slice(0,3))if(c.light(q.x,1.2,q.z,0xff6a1a,1.2,14,true,true))burn++;
 place(c.pc(4),(x,z,r)=>channel(x,z,r*PI/2+rng()*.4,rr(8,14)),10);
 place(c.pc(3),(x,z,r)=>cart(x,z,r*PI/2+rng()*.3),8);
 place(c.pc(3),(x,z,r)=>rack(x,z,r),6);
 if(RICH){place(c.pc(3),(x,z,r)=>pipes(x,z,r),8);place(c.pc(5),(x,z)=>brazier(x,z),6)}
+// signature (MapFx, looks only): moving lava over every pool and channel, and embers rising from it (they replace the old drifting motes on Medium and up)
+if(c.fx){const L=c.fx.liquid(c.grp,lava,{name:"liquid",deep:0x9a1c00,shallow:0xff7a1a,foam:0xffbe3c,core:0xffdc50,coreK:1,speed:1.2,y:.1,amp:.04,seed:707,seg:12});
+c.fx.weather(c.grp,{name:"embers",n:1100,box:{x0:-38,x1:38,z0:-38,z1:38,y0:0,y1:7},vy:.9,sway:.5,size:.1,col:0xff8a2a,alpha:.5,seed:708});
+if(!L)for(const f of late)f()}else for(const f of late)f();
 },
 mon:{names:["Cinder Imp","Ember Runner","Magma Golem","Ash Crawler","Obsidian Hulk","Flame Spitter","Slag Stalker"],weights:[[0,55],[1,22],[2,12],[3,14],[4,6],[5,8],[6,6]],hp:1,spd:1,dmg:1,trait:"explode"},
 // black rock body per type, glowing orange cracks, curved horns, a flame on the head and glowing eyes

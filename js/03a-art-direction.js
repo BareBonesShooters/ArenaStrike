@@ -307,11 +307,159 @@ const YardArt = (() => {
       const m=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));m.name='yard-dirt-and-paper';m.receiveShadow=true;group.add(m);}
     if(parts.p.length){const m=parts.mesh(new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));m.name='yard-small-debris';m.receiveShadow=true;group.add(m);}
   }
+  // The Ruined Hall's extra dressing. Own random stream (never rng/crng/Math.random: those drive spawns, collision and looks of every map).
+  // Only the crate and barrel clusters touch collision: at most 24 low boxes (scaled by LOD.props), pushed the way buildWorld's reg does, clear
+  // of every spawn, of the lanes between spawns and the centre, of the central disc, and of every existing box. Everything else is looks.
+  // solidInto: an optional Batch (the shadow-casting yard batch) that takes the solid props; the rest becomes the mesh "ruin-dress"
+  // (stains, cables, wall detail) and "ruin-dress-glow" (lamp bulbs). Returns {boxes: new collision boxes, parts: pieces added}.
+  function ruinDress(group,seed,opt,solidInto){
+    const rd=mkRng((seed^0x2f9be6a1)>>>0),rr=(a,b)=>a+(b-a)*rd(),k=Math.max(.2,+LOD.props||1),PI=Math.PI;
+    const soft=new Batch(true),lit=new Batch(),hard=solidInto||soft;let parts=0,sy=0;
+    const put=(b,shape,x,y,z,w,h,d,c,ry=0,rx=0,rz=0,ao=.8)=>{b.add(typeof shape==="string"?U[shape]:shape,mt(x,y,z,w,h,d,ry,rx,rz),c,ao,1);parts++};
+    // cheap shapes: only the faces that can be seen (a ceiling cable has no top, a wall piece no back), built from the unit cube's faces
+    const FACE={px:[[1,0,0],[0,1,0]],nx:[[-1,0,0],[0,1,0]],py:[[0,1,0],[1,0,0]],ny:[[0,-1,0],[1,0,0]],pz:[[0,0,1],[0,1,0]],nz:[[0,0,-1],[0,1,0]]};
+    const faces=names=>{
+      const pos=[],nor=[];
+      for(const f of names.split(" ")){
+        const [n,t]=FACE[f],b=[n[1]*t[2]-n[2]*t[1],n[2]*t[0]-n[0]*t[2],n[0]*t[1]-n[1]*t[0]],c=(s,u)=>[0,1,2].map(i=>n[i]*.5+t[i]*.5*s+b[i]*.5*u);
+        const v=[c(-1,-1),c(1,-1),c(1,1),c(-1,1)];
+        for(const q of[v[0],v[1],v[2],v[0],v[2],v[3]]){pos.push(...q);nor.push(...n)}
+      }
+      const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setAttribute("normal",new T.Float32BufferAttribute(nor,3));return g;
+    };
+    const barZ=faces("ny px nx"),barX=faces("ny pz nz"),chain=faces("px nx pz nz"),wbox=faces("pz px nx py"),band=faces("px nx pz nz"),plate=faces("pz"),flat=faces("py");
+    const tube=new T.CylinderGeometry(.5,.5,1,8,1,true).toNonIndexed(),shade=new T.ConeGeometry(.5,1,7,1,true).toNonIndexed(),
+      disc=new T.CircleGeometry(.5,7).toNonIndexed(),bulb=new T.CircleGeometry(.5,7).toNonIndexed();
+    const pool=new T.CircleGeometry(.5,9).toNonIndexed();disc.rotateX(-PI/2);bulb.rotateX(PI/2);pool.rotateX(-PI/2);
+    const geos=[barZ,barX,chain,wbox,band,plate,flat,tube,shade,disc,bulb,pool];
+    // ---- cable runs: swags between the ceiling beams (x and z beams at -35..35 step 10; undersides at 6.25), two segments per span for the sag
+    if(k>=.5){
+      const cols=[0xc9a140,0xcd764e,0x6aa59a,0x3a4743],nRuns=Math.max(2,Math.round(4*Math.min(1,k)));
+      for(let r=0;r<nRuns;r++){
+        const alongZ=r%2===0,lane=-35+10*Math.floor(rd()*7)+rr(1.8,8.2),from=Math.floor(rd()*3),spans=Math.min(4,7-from),col=cols[r%cols.length],th=r===1?.14:.1;
+        for(let s=0;s<spans;s++){
+          const a=-35+10*(from+s)+.4,b=a+9.2,m=(a+b)/2,L=(b-a)/2,dy=rr(.28,.45),len=Math.hypot(L,dy),tilt=Math.atan2(dy,L);
+          for(const h of[0,1]){
+            const mid=h?m+L/2:m-L/2,yy=6.5-dy/2,sg=h?1:-1;
+            if(alongZ)put(soft,barZ,lane,yy,mid,th,th,len,col,0,-sg*tilt,0,.9);else put(soft,barX,mid,yy,lane,len,th,th,col,0,0,sg*tilt,.9);
+          }
+        }
+      }
+    }
+    // ---- pipe runs hung under the beams: long single tubes, two along z and two along x (different heights so they never cross)
+    if(k>=.5){
+      const lanes=[-30,-20,-10,0,10,20,30],pick=()=>lanes.splice(Math.floor(rd()*lanes.length),1)[0],pc=[0xcd764e,0x6aa59a,0xb9c4b8,0xd9ac56];
+      for(let i=0;i<4;i++){const l=pick(),d=[.5,.4,.6,.36][i];
+        if(i%2===0)put(soft,tube,l,5.9,0,d,78,d,pc[i],0,PI/2,0,.9);else put(soft,tube,0,5.55,l,d,78,d,pc[i],0,0,PI/2,.9)}
+    }
+    // ---- hanging lamps: a chain from a beam crossing, a conical shade and an emissive disc (a glow style piece, no real light)
+    {
+      const n=Math.max(4,Math.round(10*Math.min(1,k))),spots=[];
+      for(let tries=0;spots.length<n&&tries<200;tries++){
+        const x=-35+10*Math.floor(rd()*8),z=-35+10*Math.floor(rd()*8);
+        if(spots.every(q=>Math.hypot(q[0]-x,q[1]-z)>=19-tries*.08))spots.push([x,z]);
+      }
+      for(const [x,z] of spots){
+        const drop=rr(1.1,1.7),y=6.25-drop;
+        put(soft,chain,x,6.25-drop/2,z,.07,drop,.07,0x1d2523,0,0,0,1);
+        put(soft,shade,x,y-.24,z,1.9,.5,1.9,0x5d7f70,0,0,0,.9);
+        put(lit,bulb,x,y-.49,z,1.5,1,1.5,0xffe6b4,0,0,0,1);
+        if(k>=.5)put(lit,pool,x,.0105,z,8.4,1,8.4,0x2e2615,rd()*PI,0,0,1); // a warm pool on the floor
+      }
+    }
+    // ---- crate and barrel clusters (the only collision): validated against everything that is already in `boxes`
+    const spawns=WORLD.spawns||[],fits=(x,z,w,d)=>{
+      const e=Math.max(w,d)/2;
+      if(Math.abs(x)>37.4||Math.abs(z)>37.4||Math.hypot(x,z)<10+e)return false;
+      for(const s of spawns){if(Math.hypot(x-s.x,z-s.z)<4+e+.8)return false;
+        const dx=-s.x,dz=-s.z,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((x-s.x)*dx+(z-s.z)*dz)/l)):0;
+        if(Math.hypot(x-(s.x+t*dx),z-(s.z+t*dz))<1.5+e+.25)return false}
+      if(blocked(x,z,0,1.2))return false;
+      for(const b of boxes)if(Math.abs(x-b.x)<b.w/2+w/2+.35&&Math.abs(z-b.z)<b.d/2+d/2+.35)return false;
+      return true};
+    const cap=Math.min(24,Math.round(24*Math.min(1,k))),placed=[];
+    // the body (what casts a shadow) goes to `hard`; lids, straps and hoops are flat detail in `soft`
+    const crate=(x,z,s,h,col)=>{
+      put(hard,"box",x,h/2,z,s,h,s,col,rr(-.07,.07),0,0,.6);
+      put(soft,band,x,h*.45,z,s+.05,.1,s+.05,0x3a2e20,0,0,0,.9);
+    };
+    const barrel=(x,z,col)=>{
+      put(hard,tube,x,.55,z,.9,1.1,.9,col,0,0,0,.6);
+      if(placed.length%2)put(soft,tube,x,.62,z,.96,.13,.96,0x2c2c2a,0,0,0,1);
+      put(soft,disc,x,1.106,z,.78,1,.78,0x2a2e2c,0,0,0,1);
+    };
+    for(let tries=0;placed.length<cap&&tries<400;tries++){
+      // two thirds along the walls (the hall's edge), the rest scattered over the open floor
+      const edge=rd()<.5,side=Math.floor(rd()*4),t=rr(-34,34),off=rr(29,36.6);
+      const cx=edge?(side<2?(side?off:-off):t):rr(-34,34),cz=edge?(side<2?t:(side===2?off:-off)):rr(-34,34);
+      const kind=rd();let mem; // members: [dx,dz,w,d,h,type,colour]
+      const wood=[0x8b6b3d,0x9a7a48,0x7a5c34,0x3a6a62,0x8a4a34][Math.floor(rd()*5)];
+      if(kind<.42)mem=[[0,0,1.2,1.2,1.2,"c",wood],[1.35,rr(-.2,.2),.8,.8,.8,"c",wood],[-.2,1.4,.8,.8,.8,"c",0x9a7a48]];
+      else if(kind<.72)mem=[[0,0,.9,.9,1.1,"b",[0xbb6043,0x4c8f89,0x83966b,0xd1ad5c][Math.floor(rd()*4)]],[.95,.25,.9,.9,1.1,"b",0xbb6043],[-.2,.98,.9,.9,1.1,"b",0x4c8f89]];
+      else mem=[[0,0,1.3,1.3,1.4,"c",wood],[1.6,.2,.9,.9,.9,"c",0x7a5c34],[.5,-1.2,.9,.9,1.1,"b",0xd1ad5c]];
+      const ok=mem.filter(m=>fits(cx+m[0],cz+m[1],m[2],m[3]));
+      if(ok.length<2)continue;
+      // members that overlap each other are dropped, then the cap trims the rest
+      const keep=[];for(const m of ok){if(placed.length+keep.length>=cap)break;
+        if(keep.every(o=>Math.abs(m[0]-o[0])>=(m[2]+o[2])/2+.05||Math.abs(m[1]-o[1])>=(m[3]+o[3])/2+.05))keep.push(m)}
+      for(const m of keep){const x=cx+m[0],z=cz+m[1];
+        boxes.push({x,z,w:m[2],d:m[3],h:m[4],nc:0,rf:0});placed.push([x,z]);
+        if(m[5]==="c")crate(x,z,m[2],m[4],m[6]);else barrel(x,z,m[6]);
+        // an oil ring or soot patch where it stands
+        if(k>=.5&&rd()<.35)put(soft,disc,x+rr(-.3,.3),.012+(sy+=.0003),z+rr(-.3,.3),rr(1.6,2.8),1,rr(1.4,2.4),[0x3b4742,0x4a3c30][Math.floor(rd()*2)],rd()*PI,0,0,1)}
+    }
+    // ---- floor stains: dark ellipses, no collision (y .012, each a hair higher than the last so overlapping ones never fight)
+    if(k>=.5){
+      const nStain=Math.round(16*Math.min(1,k));
+      for(let i=0;i<nStain;i++){
+        const x=rr(-37,37),z=rr(-37,37),big=rd()<.25,w=big?rr(3,5):rr(1,2.4),d=w*rr(.55,.9),a=rd()*PI;
+        // a pale wet rim, then the darker core on top (oil and damp, not holes in the floor)
+        put(soft,disc,x,.012+(sy+=.0003),z,w,1,d,[0x56635c,0x5e5b4c,0x4d5b55,0x5f5a4a][i%4],a,0,0,1);
+        if(big||i%3===0)put(soft,disc,x+w*.04,.012+(sy+=.0003),z,w*.62,1,d*.62,[0x3d4a44,0x433f33,0x364240,0x4f463b][i%4],a+.4,0,0,1);
+      }
+    }
+    // ---- far-wall detail on the four inner faces (no collision). side 0 north z=-40, 1 south, 2 west x=-40, 3 east.
+    // Pieces face into the hall (local +z), t runs along the wall; rot tilts a piece in the wall plane (mirrored per side so arches stay arches)
+    const YAW=[0,PI,PI/2,-PI/2],SX=[1,-1,-1,1],wx=(side,t,o=.25)=>side<2?t:(side===2?-1:1)*(40-o),wz=(side,t,o=.25)=>side<2?(side?1:-1)*(40-o):t;
+    const wall=(side,t,y,len,hgt,dp,col,ao=.8,out=0,rot=0,shape=wbox)=>{
+      const f=40-dp/2-out,sg=side%2?1:-1;
+      if(side<2)put(soft,shape,t,y,sg*f,len,hgt,dp,col,YAW[side],0,rot*SX[side],ao);else put(soft,shape,sg*f,y,t,len,hgt,dp,col,YAW[side],0,rot*SX[side],ao)};
+    for(let side=0;side<4;side++){
+      // plinth, dado line and cornice run the whole wall: three long pieces
+      wall(side,0,.3,79.4,.6,.22,0x3a5148,.5);
+      wall(side,0,.72,79.4,.2,.02,0xcf9d3e,1,0,0,plate);wall(side,0,1.35,79.4,.09,.14,0x7a8f86,.9);
+      wall(side,0,5.9,79.4,.26,.3,0x4a665b,.9);
+      // bays between the windows (centres at -28,-16,-4,8,20,32): bays 0 and 4 get an arched doorway, the odd bays a pilaster
+      for(let i=0;i<6;i++){
+        const g=-28+12*i;
+        if(i%2===0&&i!==2&&k>=.7){
+          wall(side,g,2,3.6,4,.16,0x17211e,.6,.01,0,plate);        // dark doorway recess
+          wall(side,g-1.35,3.7,.95,.24,.3,0x9aab9c,.85,0,PI/4);wall(side,g+1.35,3.7,.95,.24,.3,0x9aab9c,.85,0,-PI/4); // corner chamfers: the arch
+          wall(side,g-1.95,2.1,.3,4.2,.3,0x9aab9c,.85);wall(side,g+1.95,2.1,.3,4.2,.3,0x9aab9c,.85); // jambs
+          wall(side,g,4.2,4.2,.32,.3,0x9aab9c,.85);                  // lintel
+          if(k>=1)wall(side,g,4.52,1.1,.36,.3,0xd9ac56,.9);          // keystone
+        }else if(i%2===1){
+          wall(side,g,3.3,.6,5.9,.34,0x93a595,.7);wall(side,g,6.13,.9,.24,.42,0x6f8579,.9);
+          if(k>=.7&&(i+side)%4===1)put(soft,tube,wx(side,g+.62),3.4,wz(side,g+.62),.2,5.5,.2,0x9a5a3c,0,0,0,.8)
+        }
+      }
+      // damp streaks running down from the window sills
+      if(k>=.7)for(let u=-34;u<=26;u+=12){const h=rr(1.6,3.2);wall(side,u+rr(-1.6,1.6),4.05-h/2,rr(.3,.8),h,.02,[0x44524b,0x6a5442][Math.floor(rd()*2)],1,0,0,plate)}
+      // duct run under the windows on the north and south walls, with a flange at each end
+      if(side<2&&k>=.7)for(const [a,b] of[[-25.8,-6.2],[-1.8,17.8]]){wall(side,(a+b)/2,3,b-a,.7,.55,0x8d9a94,.8);wall(side,a,3,.2,.92,.62,0x56635d,.9);wall(side,b,3,.2,.92,.62,0x56635d,.9)}
+    }
+    for(const g of geos)g.dispose();
+    // ---- meshes: stains, cables and wall detail never cast shadows (thin or flat); the lamp bulbs are unlit
+    if(soft.p.length){const m=soft.mesh(material(0xffffff));m.material.vertexColors=true;m.material.polygonOffset=true;m.material.polygonOffsetFactor=-1;m.material.polygonOffsetUnits=-2;m.name="ruin-dress";m.castShadow=soft===hard;m.receiveShadow=true;group.add(m)}
+    if(lit.p.length){const m=lit.mesh(new T.MeshBasicMaterial({vertexColors:true,blending:T.AdditiveBlending,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));m.name="ruin-dress-glow";m.renderOrder=2;group.add(m)}
+    return{boxes:placed.length,parts};
+  }
   function world(group,key,seed,opt={}) {
     const batch=new Batch(true),p=(shape,x,y,z,w,h,d,c,ry=0,rz=0)=>batch.add(U[shape],mt(x,y,z,w,h,d,ry,0,rz),c,.9,1);
     const rand=mkRng((seed^0x73a4e19)>>>0),th=THEMES[key],anim=[];
     group.userData.yard={anim};
     if(key==="ruin"){
+      if(!opt.custom&&S.gfx<=2)ruinDress(group,seed,opt,batch);
       // A foundry rather than an anonymous black room: beam straps and pipework.
       for(const side of[-1,1])for(let n=-30;n<=30;n+=15){
         p("box",side*39,4.8,n,.38,.38,12,C.brass);
@@ -355,5 +503,5 @@ const YardArt = (() => {
     if(!opt.custom&&!opt.parkour&&!opt.level){scatter(group,{seed,theme:key,clear:(x,z)=>!blocked(x,z,.1,.2)});if(key!=="ruin")junkyard(group,{seed});}
   }
   function frame(dt){const y=WORLD.group?.userData.yard;if(y&&!reducedMotion.matches)for(const rotor of y.anim)rotor.rotation.z-=dt*.34;}
-  return {C,bevel,human,monster,gun,house,world,scatter,junkyard,frame};
+  return {C,bevel,human,monster,gun,house,world,scatter,junkyard,ruinDress,frame};
 })();

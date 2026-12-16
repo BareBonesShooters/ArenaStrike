@@ -35,6 +35,7 @@ return["frost","blight","ember"][Math.floor(rnd()*3)]}
 function begin(k){
 const d=DEF[k];if(!d||!sc.fog)return false;
 reset();kind=k;on=true;TG=1;last=wave;hzT=2.5;gT=3;
+if(typeof MapFx!=="undefined"&&MapFx.settle)MapFx.settle(); // a lightning strike in flight would be snapshotted as the base sky
 const u=Sky.u;snap={cT:u.cT.value.clone(),cM:u.cM.value.clone(),cH:u.cH.value.clone(),cc:u.cc.value.clone(),fog:sc.fog.color.clone(),near:sc.fog.near,far:sc.fog.far,hc:hemi.color.clone(),hg:hemi.groundColor.clone(),sc:sun.color.clone(),si:sun.intensity,stars:u.stars.value};
 ov=document.createElement("div");ov.style.cssText="position:fixed;inset:-3%;z-index:8;pointer-events:none;opacity:0;background:"+d.vig;document.body.appendChild(ov);
 const n=SOFT?Math.round(d.pt.n*.4):d.pt.n,pos=new Float32Array(n*3);
@@ -136,5 +137,5 @@ Fx.burst({x:p.x,y:p.y+1,z:p.z},0xff8a2a,30,8,.12,2,22);ringFx(p.x,p.z,3.6,0xff7a
 if(Math.hypot(P.x-p.x,P.z-p.z)<3.6&&los(p.x,1,p.z,P.x,P.y+1,P.z))hit(Math.min(P.max*.18,8+wave*.7),{x:p.x,z:p.z});
 for(const o of E.slice())if(o!==e&&o.t==="mon"&&!o.boss&&Math.hypot(o.g.position.x-p.x,o.g.position.z-p.z)<3.6)hurtE(o,50+wave*5)}}
 
-return{reset,pick,begin,clear,frame,mod,frozen,onKill,get on(){return on},get kind(){return kind}}
+return{reset,pick,begin,clear,frame,mod,frozen,onKill,get on(){return on},get busy(){return !!snap},get kind(){return kind}}
 })();

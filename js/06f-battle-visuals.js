@@ -83,12 +83,9 @@ function create(campaign,mapIndex=0,freePlacement=false){
     const y=height(x,z),h=range(.15,.45);part("cone",x,y+h/2,z,.12,h,.12,spec.leaf[1]);
     if(i%4===0)part("ico",x,y+h,z,.22,.16,.22,i%8?0xf4dba2:0xe3a9ac);
   }
-  // Chunky distant mesas and mountain silhouettes, clear of all troops.
-  for(let i=0;i<20;i++){
-    const a=i/20*Math.PI*2,d=extent+range(30,65),x=Math.cos(a)*d,z=Math.sin(a)*d,h=range(22,57);
-    part(mapIndex===1?"cyl":"ico",x,h/2-9,z,range(32,56),h,range(32,56),mapIndex===1?spec.rock:mapIndex===2?0x97b7b2:0x8faa92,range(0,6));
-    if(mapIndex===2)part("ico",x,h*.84-9,z,16,h*.32,16,0xe6edf0);
-  }
+  // Distant ridges (Horizon): layered hazy mountains, mesas or snow peaks around the island, clear of all troops.
+  Horizon.buildBattle(group,mapIndex,spec,extent,S.gfx,solid);
+  for(let i=0;i<100;i++)random(); // the old ring drew 5 numbers per piece (20 pieces): keep the stream so everything placed after it stays where it was
   // An elevated railway circles the field. Its bridges and train are scenery,
   // deliberately beyond placement/player bounds so no invisible collision is needed.
   const rx=freePlacement?extent+18:campaign?58:142,rz=freePlacement?extent+12:campaign?51:138,corner=campaign?14:24,trackY=12;

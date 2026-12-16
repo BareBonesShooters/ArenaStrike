@@ -6,7 +6,7 @@ id:"hollow",deck:"wood",deckPal:[0x4a3e34,0x5e5044,0x2a221c],n:"Haunted Hollow",
 theme:{sky:[0x1a1030,0x5a2d58,0xe08a4a],cloud:.5,cc:[.9,.7,.75],stars:.5,sun:{c:0xff9a5a,i:.65,d:[.8,.22,.45]},hemi:[0xb58ac8,0x2a3020,.7],fog:[0x4a3550,22,120],
 gr:{base:"#3e4a32",v:["#36412b","#465238","#2f3a27","#4b4a34"],path:"#5a4c3a",edge:"#3a3026",plaza:"#5e5648"},roads:false,
 wall:0x4a4038,trim:0x3a2e26,house:[0x6a4a32,0x5a3e2a,0x7a5838],roof:[0x2a2228,0x3a2a2a],leaf:[0x2a2a22],trunk:0x2e2620,mount:[0x2a2238,0x3a2a44],rock:0x4a4a3c,win:0xffb04a,lamp:0xffa040,night:.5,
-motes:[0xb6ff7a,.16,.85,7,.12]},
+motes:[0xb6ff7a,.16,.85,7,.12],mist:[3.6,.2,.4,[.82,.92,1.3]],fxMotes:true},
 // ground: dark grass with dirt grave patches and a worn earth ring
 paint(g,N,k,rng){
 for(let i=0;i<70;i++){const x=rng()*N,y=rng()*N,w=(1.2+rng()*.8)*k,h=(2.2+rng())*k;g.fillStyle=rng()<.5?"rgba(70,52,34,.55)":"rgba(52,40,28,.5)";g.save();g.translate(x,y);g.rotate((rng()-.5)*.4);g.fillRect(-w/2,-h/2,w,h);g.restore()}
@@ -78,6 +78,8 @@ place(c.pc(6),(x,z)=>c.rock(x,z),6);
 for(let i=0;i<40;i++){const a=i/40*6.283+rng()*.1,r=c.H+8+rng()*14,x=Math.cos(a)*r,z=Math.sin(a)*r,h=rr(7,13);P("cone",x,h/2,z,rr(2,3.4),h,rr(2,3.4),0x1e2420,rng()*3,.5)}
 // low ground mist sprites
 for(let i=0;i<14;i++)c.halo(rr(-35,35),.4,rr(-35,35),0x8a7aa0,rr(7,12),.18);
+// fireflies drifting low over the graves (Medium and up): green-gold motes that pulse, below head height
+if(c.fx)c.fx.weather(c.grp,{name:"fireflies",n:900,box:{x0:-37,x1:37,z0:-37,z1:37,y0:.25,y1:1.7},vy:.05,sway:.6,pulse:.8,size:.12,col:0xc8ff7a,alpha:.5,seed:101});
 },
 mon:{names:["Rotter","Shambler","Grave Brute","Crawler","Bloated Corpse","Bile Spitter","Ghoul"],weights:[[0,55],[1,22],[2,12],[3,14],[4,6],[5,8],[6,6]],hp:1,spd:1,dmg:1,trait:"rise"},
 // rotting skin, torn shirt, exposed ribs, slack jaw and green eyes; each type gets its own skin tint

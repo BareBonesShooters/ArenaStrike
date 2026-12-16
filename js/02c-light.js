@@ -47,8 +47,9 @@ hemi.color.lerp(TMP.setHex(0x9cc4ff),v("cool",.45,0,1)*(1-n*.6));hemi.intensity*
 if(th.gr&&th.gr.base)hemi.groundColor.lerp(TMP.set(th.gr.base),v("bounce",.4,0,1));
 if(LOD.sh){sun.intensity*=1.15;hemi.intensity*=.88}},
 // 1 fade to dark, 0 fade back, -1 snap back at once (match ended or the map is about to be rebuilt)
-blackout(v){if(v<0)return restore();if(v>0&&!snap&&sc.fog)snap=take();TG=v>0?1:0},
+blackout(v){if(v<0)return restore();if(v>0&&!snap&&sc.fog){if(typeof MapFx!=="undefined"&&MapFx.settle)MapFx.settle();snap=take()}TG=v>0?1:0},
 get dark(){return K},
+get busy(){return !!snap},
 // how bright lamps, lamp halos and flames are right now (1 normally, low in a Blackout); worldFrame multiplies its lamp flicker by it
 get lampMul(){return LM},
 frame(dt){shadows();

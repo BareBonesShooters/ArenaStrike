@@ -6,7 +6,7 @@ id:"frost",deck:"ice",n:"Frozen Pass",tag:"Cold enough to stop a heart",mod:"bli
 theme:{sky:[0x9ec8e8,0xcfe6f4,0xffffff],cloud:.7,cc:[1,1,1],stars:0,sun:{c:0xdfeeff,i:.75,d:[.7,.2,.5]},hemi:[0xcfe6ff,0xeef6ff,.9],fog:[0xe6f2fb,35,150],
 gr:{base:"#e8f0f6",v:["#e0eaf2","#eef5fa","#dce8f1","#f2f7fb"],path:"#c8d8e6",edge:"#b4c8d8",plaza:"#dde8f0"},roads:false,
 wall:0xdde8f0,trim:0x8aa0b4,house:[0x6a4a34,0x5a3e2a,0x7a5838],roof:[0xf4f8fc,0xeaf2f8],leaf:[0x1e4a34],trunk:0x4a3420,mount:[0xb8c8d8,0xd8e6f0],snow:1,win:0xffd890,lamp:0xffe0a0,night:0,
-motes:[0xffffff,.14,.9,9,-1.2]},
+motes:[0xffffff,.14,.9,9,-1.2],fxMotes:true},
 // ground: snow with faint blue, frozen lake ice patches with white cracks, sled tracks, drifts and blue shadows
 paint(g,N,k,rng){
 for(let i=0;i<30;i++){const x=rng()*N,y=rng()*N,r=(3+rng()*5)*k,q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,"rgba(90,130,180,.14)");q.addColorStop(1,"rgba(90,130,180,0)");g.fillStyle=q;g.fillRect(x-r,y-r,2*r,2*r)}
@@ -80,6 +80,12 @@ const FX=-(H+6);
 for(let i=-4;i<=4;i++){const hh=10-Math.abs(i)*1.1+rng()*1.5;P("box",FX+rr(-.6,.6),hh/2,i*1.8,2.2,hh,1.6,0x9ad8ff,0,1,glow)}
 for(let i=-4;i<=4;i++)for(let j=0;j<2;j++){const hi=10-Math.abs(i)*1.1;P("cone",FX+rr(-.4,.4),hi-.3-j*.4,i*1.8+rr(-.6,.6),.25,1.6,.25,0xdff6ff,0,1,null,PI,0)}
 c.halo(FX+3,5,0,0x9ad8ff,12,.25);
+// signature (MapFx, looks only, never rng): two layers of snow fall in the vertex shader (Medium and up) and the player's own footprints stay behind in the snow (High and up).
+// Low and Potato keep the old drifting motes. The flakes are light blue-grey so they also read against the white ground and sky.
+if(c.fx){const snowBox={x0:-38,x1:38,z0:-38,z1:38};
+c.fx.weather(c.grp,{name:"snow-far",n:2600,box:Object.assign({y0:0,y1:18},snowBox),vy:-1.4,sway:.7,size:.16,core:.3,col:0xa4bfdc,additive:false,alpha:.35,seed:505});
+c.fx.weather(c.grp,{name:"snow-near",n:1500,box:Object.assign({y0:0,y1:8},snowBox),vy:-2.2,sway:.4,size:.07,core:.3,col:0xb4cbe4,additive:false,alpha:.45,seed:506});
+const fp=c.fx.footprints(c.grp,{name:"footprints",max:32,gap:1.1});if(fp)c.anim(fp.frame)}
 },
 mon:{names:["Frostbitten","Ice Runner","Yeti","Snow Crawler","Glacier Golem","Frost Spitter","Rime Stalker"],weights:[[0,18],[1,16],[2,12],[3,16],[4,12],[5,12],[6,14]],hp:1,spd:1,dmg:1,trait:"chill"},
 // ice-blue or white body per type, shaggy white fur on shoulders, head and back, icicle shards on the shoulders,

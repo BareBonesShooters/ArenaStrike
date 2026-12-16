@@ -99,6 +99,10 @@ if(!best||bd>24)return;
 for(let j=1;j<10;j++){const t=j/10;P("box",ax+(best[0]-ax)*t,5.9-1.4*Math.sin(PI*t),az+(best[1]-az)*t,.12,.12,.12,CY,0,1,glow)}});
 // slow pulse on the tower beacons
 c.anim((dt,t)=>{for(const [h,p] of bec)h.material.opacity=Math.sin(t*4+p)>.3?.85:.05});
+// rain (Medium and up) and timed lightning (every tier): the strike times come from a seed taken from the theme's sky colours
+if(c.fx){c.fx.weather(c.grp,{name:"rain",n:3200,box:{x0:-38,x1:38,z0:-38,z1:38,y0:0,y1:16},vy:-16,streak:.55,col:0xa8c8ff,alpha:.3,seed:404});
+let hs=2166136261;for(const ch of JSON.stringify(c.th.sky))hs=Math.imul(hs^ch.charCodeAt(0),16777619);
+const L=c.fx.lightning({seed:(hs>>>0)||1,boost:.6});if(L)c.anim(L.frame)}
 },
 mon:{names:["Drone","Scout Bot","Crusher Mech","Spider Bot","Siege Walker","Laser Turret","Hunter Unit"],weights:[[0,12],[1,40],[2,14],[3,14],[4,6],[5,16],[6,10]],hp:1,spd:1,dmg:1,trait:"shield"},
 // robots: gunmetal or chrome bodies, orange or white plating on some types, a glowing cyan visor bar, a head antenna and a chest light

@@ -98,6 +98,9 @@ place(c.pc(16),mound,3);
 // heat haze: faint halos near the ground that slowly pulse in size
 const haze=[];for(let i=0;i<8;i++){const s=c.halo(rr(-34,34),1,rr(-34,34),0xffe6a8,rr(6,10),.13);haze.push([s,rr(0,6),s.scale.x])}
 c.anim((dt,t)=>{for(const [s,ph,b] of haze)s.scale.setScalar(b*(1+.12*Math.sin(t*.7+ph)))});
+// wind-blown sand streaks along the ground (Medium and up) and a mirage shimmer band at the horizon (High and up)
+if(c.fx){c.fx.streaks(c.grp,{name:"sandstreaks",count:48,len:7,y0:.15,y1:.8,col:lerpC(c.th.fog[0],0xfff6e0,.85),alpha:.4,speed:2.2,dir:.35,seed:202});
+c.fx.band(c.grp,{name:"mirage",r:230,y0:0,y1:5,col:0xfff0d8,alpha:.1,amp:.25,speed:1})}
 },
 mon:{names:["Husk","Dust Runner","Sand Brute","Burrower","Tomb Guard","Scarab Spitter","Dune Stalker"],weights:[[0,44],[1,12],[2,10],[3,26],[4,6],[5,10],[6,12]],hp:1,spd:1,dmg:1,trait:"burrow"},
 // mummy husks: sand-coloured wrapped bodies, cream bandage strips on torso, arms and head, scarab-blue eyes; tomb guards wear a gold collar

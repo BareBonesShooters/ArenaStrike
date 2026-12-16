@@ -28,6 +28,9 @@ const {P,blk,reg,free,place,rr,pick,rng,glow,lerpC,PI}=c;
 const STN=[0x8a8c7e,0x9a9684,0x7a7c6e,0x8e8a78],VINE=[0x3f8a2c,0x2f7a24,0x4f9a34],BARK=[0x5a4028,0x4a3420,0x6a4a30],MOSS=[0x4a7a2a,0x3a6a24,0x5a8a34],LEAF=[0x2f7a2a,0x3f8a34,0x2a6a22,0x4a9a3a];
 // keep the centre clear for the ziggurat and the four paths
 const ok=(x,z,r)=>Math.hypot(x,z)>r+12&&Math.min(Math.abs(x),Math.abs(z))>r+3&&free(x,z,r);
+// hanging vines that sway (MapFx, Medium and up): every column and tree adds anchors, with numbers it already has (no extra rng draws);
+// the tree's thin static hanging vines then give way to the swaying ones, and come back (late) whenever MapFx is missing or says no (Low and Potato)
+const VN=!!(c.fx&&c.fx.tierOk(2)),anch=[],late=[];
 // ---- centrepiece: stepped ziggurat, six concentric tiers each 0.5 higher, shrine and golden idol on top
 const zc=[0x8a8c7e,0x7e8270,0x9a9a86,0x6e7462,0x7a7a68,0x6a6e5a];
 for(let i=0;i<6;i++){const s=16-2*i;blk(0,0,s,(i+1)*.5,s,zc[i],.75)}
@@ -58,13 +61,14 @@ P("cyl",x,h/2+.4,z,.8,h,.8,col,0,.7);
 P("box",x+rr(-.1,.1),h+.5,z+rr(-.1,.1),.9,.25,.9,col,rng()*3,.8);
 const n=Math.floor(h*2.2);
 for(let i=0;i<n;i++){const a=i*.95,y=.5+i*(h/n)*.9;P("box",x+Math.cos(a)*.52,y,z+Math.sin(a)*.52,.12,.55,.12,pick(VINE),a,.6)}
+for(let t=0;t<3;t++){const a=t*2.094+((x*12.9898+z*78.233)%1+1)%1*6.283;anch.push({x:x+Math.cos(a)*.56,y:h+.4,z:z+Math.sin(a)*.56,len:Math.min(h*.9,3)})}
 return true};
 // tall jungle tree: trunk with collision, layered flat canopy and hanging vines
 const tree=(x,z)=>{if(!ok(x,z,2.6))return false;const h=rr(10,14);reg(x,z,1.3,1.3,h,1);
 P("cyl",x,h/2,z,.7,h,.7,pick(BARK),0,.6,null,rr(-.03,.03),rr(-.03,.03));
 for(let L=0;L<4;L++){const y=h-2.2+L*.75,r=4.6-L*.75;P("ico",x,y,z,r*2,.6,r*2,LEAF[L%LEAF.length],rng()*3,.6)}
 P("sph",x,h+.6,z,2.4,1.6,2.4,LEAF[3],0,.8);
-for(let i=0;i<8;i++){const a=rng()*6.283,rad=2.2+rng()*2.4,len=2.5+rng()*3.5,y0=h-2.6+rng()*1.2;P("box",x+Math.cos(a)*rad,y0-len/2,z+Math.sin(a)*rad,.07,len,.07,pick(VINE),0,.5)}
+for(let i=0;i<8;i++){const a=rng()*6.283,rad=2.2+rng()*2.4,len=2.5+rng()*3.5,y0=h-2.6+rng()*1.2,vc=pick(VINE),vx=x+Math.cos(a)*rad,vz=z+Math.sin(a)*rad,st=()=>P("box",vx,y0-len/2,vz,.07,len,.07,vc,0,.5);anch.push({x:vx,y:y0,z:vz,len});if(VN)late.push(st);else st()}
 return true};
 // giant fern: flattened green fronds fanned out from a root clump
 const fern=(x,z)=>{if(!ok(x,z,1.8))return false;P("ico",x,.25,z,1.2,.5,1.2,0x2f6a2a,0,1);
@@ -100,6 +104,10 @@ place(c.pc(3),arch,10);
 place(c.pc(8),torch,6);
 place(c.pc(10),wall,6);
 place(c.pc(3),snake,10);
+// signature (MapFx, looks only): swaying vines (Medium and up) and slanting light shafts around the temple (High and up)
+if(c.fx){const L=c.fx.vines(c.grp,anch,{name:"vines",len:2.4,col:0x3f8a2c,seed:808});
+c.fx.shafts(c.grp,{name:"shafts",count:8,col:0xffe6a0,opacity:.28,dir:c.th.sun.d,seed:809,r0:7,r1:22});
+if(!L)for(const f of late)f()}else for(const f of late)f();
 // dense jungle backdrop outside the walls (decor only, no collision)
 for(let i=0;i<c.pc(60);i++){const a=i/60*6.283+rng()*.08,r=c.H+5+rng()*12,x=Math.cos(a)*r,z=Math.sin(a)*r,h=rr(9,15),s=rr(5,8);
 P("cyl",x,h/2,z,.8,h,.8,pick(BARK),0,.5);

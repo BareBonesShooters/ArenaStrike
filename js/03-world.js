@@ -169,8 +169,8 @@ GDET=new T.CanvasTexture(c);GDET.colorSpace=T.NoColorSpace;/* a multiplier aroun
 
 // ---------- world: build ----------
 function disposeWorld(){
-const grp=WORLD.group;if(grp){sc.remove(grp);grp.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.dispose();m.dispose()})}})}
-WORLD.group=null;WORLD.lights=[];WORLD.dust=null;WORLD.dv=null;WORLD.flames=null;WORLD.zone=null;WORLD.course=null;WORLD.lvAnim=null;WORLD.halos=null;WORLD.spawns=[];WORLD.ceil=0;boxes=[]}
+const grp=WORLD.group;if(grp){sc.remove(grp);grp.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.dispose();m.dispose()})}})}
+if(typeof MapFx!=="undefined")MapFx.clear();WORLD.group=null;WORLD.lights=[];WORLD.dust=null;WORLD.dv=null;WORLD.flames=null;WORLD.zone=null;WORLD.course=null;WORLD.lvAnim=null;WORLD.halos=null;WORLD.spawns=[];WORLD.ceil=0;boxes=[]}
 
 // Low and Potato have no shadow map, so the shadows every wall, house and crate would cast are painted into the ground texture instead, along the same sun direction the real ones use.
 // Drawn once per match into a small canvas (solid, so overlaps never double up) and then softened and laid over the ground at a fixed strength.
@@ -266,9 +266,10 @@ RDP=[];GROADS.forEach((r,ri)=>{const f=v=>v*2*H-H;for(let i=0;i<=60;i++){const t
 if(Math.hypot(X,Z)>12&&Math.abs(X)<H-3&&Math.abs(Z)<H-3)RDP.push({x:X,z:Z,tx:dx/dl,tz:dz/dl,ri})}});
 const gm=new T.Mesh(new T.PlaneGeometry(opt.custom?240:H*2,opt.custom?240:H*2),gmat);gm.rotation.x=-PI/2;gm.receiveShadow=true;grp.add(gm);
 // Meadow (Medium and up): real rolling hills and peaks outside the walls (03b-terrain.js) in place of the flat land disk and the icosahedron mountains
-const HILLS=key==="meadow"&&!opt.custom&&!opt.parkour&&!opt.level&&typeof Terrain!=="undefined"&&typeof S!=="undefined"&&S.gfx<=2; // Medium and up: Low and Potato keep the lighter disk and mountains
-const GRASS=HILLS&&!(th.snow>.8)&&!(th.night>.3);
-if(HILLS){const LAND=Terrain.hills(grp,th,seed>>>0,fxOn);Terrain.forest(grp,th,seed>>>0,LAND,fxOn)}else{const far=new T.Mesh(new T.CircleGeometry(420,32),new T.MeshLambertMaterial({color:new T.Color(th.gr.base).multiplyScalar(.8),polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:8}));/* the land outside the walls sits only 5 cm under the arena floor; the offset keeps it behind the floor in depth, or the two fight and draw stripes from a distance */far.rotation.x=-PI/2;far.position.y=-.05;grp.add(far);}
+const HILLS=typeof Terrain!=="undefined"&&Terrain.has(key,opt); // Medium and up on Meadow and the six other outdoor stages (Terrain.SCENERY_MAX_TIER): Low and Potato keep the lighter disk and mountains
+const MDW=HILLS&&key==="meadow"; // the in-arena Meadow dressing (fuller crowns, grass) stays Meadow-only: the other stages get terrain outside the walls and nothing new inside
+const GRASS=MDW&&!(th.snow>.8)&&!(th.night>.3);
+if(HILLS){const TP=Terrain.PARAMS[key],LAND=Terrain.hills(grp,th,seed>>>0,fxOn,TP);Terrain.forest(grp,th,seed>>>0,LAND,fxOn,TP)}else{const far=new T.Mesh(new T.CircleGeometry(420,32),new T.MeshLambertMaterial({color:new T.Color(th.gr.base).multiplyScalar(.8),polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:8}));/* the land outside the walls sits only 5 cm under the arena floor; the offset keeps it behind the floor in depth, or the two fight and draw stripes from a distance */far.rotation.x=-PI/2;far.position.y=-.05;grp.add(far);}
 // perimeter (skipped entirely for parkour so platforms aren't blocked by arena walls)
 if(!opt.parkour&&!opt.custom){
 const wh=ruin?7:3.6,wc=th.wall;
@@ -276,9 +277,8 @@ const wh=ruin?7:3.6,wc=th.wall;
 for(let i=-4;i<=4;i++){[[i*10,-H-.2],[i*10,H+.2],[-H-.2,i*10],[H+.2,i*10]].forEach(([x,z])=>{P("box",x,wh/2+.3,z,1.1,wh+.6,1.1,th.trim,0,.8)})}
 if(key==="neon"){for(const [x,z,w,d] of[[0,-H+.1,2*H,.15],[0,H-.1,2*H,.15],[-H+.1,0,.15,2*H],[H-.1,0,.15,2*H]])P("box",x,1.2,z,w,.12,d,0x00f0ff,0,1,glow)}
 }
-// distant mountains
-if(!ruin&&!opt.custom&&!th.noMount&&!HILLS)for(let i=0,nm=Math.max(10,Math.round(26*LOD.props));i<nm;i++){const a=i/nm*PI*2+crng()*.2,d=100+crng()*40,r=cr(14,28),h=cr(18,44),x=Math.cos(a)*d,z=Math.sin(a)*d,mc=cpick(th.mount);
-P("ico",x,h/2-6,z,r*2.3,h*1.2,r*1.9,mc,crng()*3,.75);if(th.snow&&crng()<th.snow)P("ico",x,h-h*.14-2,z,r*.75,h*.3,r*.75,0xe3e9d8,0,.95)}
+// distant horizon: layered hazy ridges (03c-horizon.js) replace the old icosahedron ring; looks only (own random stream), the sway weight stays off
+if(!ruin&&!opt.custom&&!th.noMount){const sw=SWAY;SWAY=0;try{Horizon.build(grp,solid,th,key,opt,seed,{terrain:HILLS})}finally{SWAY=sw}}
 // interior shell for the ruin
 if(ruin){WORLD.ceil=7;P("box",0,7.25,0,2*H+6,.5,2*H+6,0x3b5347,0,.9);
 for(let u=-35;u<=35;u+=10){P("box",u,6.6,0,.7,.7,2*H,0x2c4c42,0,.8);P("box",0,6.6,u,2*H,.7,.7,0x2c4c42,0,.8)}
@@ -345,9 +345,9 @@ if(th.crystal){const hh=rr(3.5,7);P("cone",x,hh/2,z,1.5,hh,1.5,leaf,rng()*3,.55)
 // tapered trunk with root flares
 P("cyl",x,.7*t,z,.62,1.4*t,.62,th.trunk,0,.55);P("cyl",x,2.05*t,z,.44,1.4*t,.44,th.trunk,0,.6);
 const dk=lerpC(th.trunk,0x000000,.15);for(let i=0;i<3;i++){const a=i*2.09+rng();limb(x+Math.cos(a)*.22,.06,z+Math.sin(a)*.22,a,1.25,.6,.2,dk)}
-if(LOD.cloud>1)SWAY=.6;if(pine){for(let i=0;i<6;i++){const r=(2.5-i*.36)*t,lc=HILLS?lerpC(lerpC(leaf,0x000000,.22-i*.04),0xf0ffd0,i*.035):i&1?lerpC(leaf,0x000000,.1):leaf;P("cone",x,(1.9+i*.72)*t,z,r*1.6,1.35*t,r*1.6,lc,i*.7,.62);if(th.snow)P("cone",x,(2.1+i*.72)*t,z,r*1.1,.7*t,r*1.1,0xf4f8ff,i*.7,.95)}P("cone",x,6.2*t,z,.5*t,.9*t,.5*t,leaf,0,.7)}
+if(LOD.cloud>1)SWAY=.6;if(pine){for(let i=0;i<6;i++){const r=(2.5-i*.36)*t,lc=MDW?lerpC(lerpC(leaf,0x000000,.22-i*.04),0xf0ffd0,i*.035):i&1?lerpC(leaf,0x000000,.1):leaf;P("cone",x,(1.9+i*.72)*t,z,r*1.6,1.35*t,r*1.6,lc,i*.7,.62);if(th.snow)P("cone",x,(2.1+i*.72)*t,z,r*1.1,.7*t,r*1.1,0xf4f8ff,i*.7,.95)}P("cone",x,6.2*t,z,.5*t,.9*t,.5*t,leaf,0,.7)}
 else{for(let i=0;i<3;i++){const a=i*2.09+rng()*.8;limb(x,2.2*t,z,a,.75,1.5*t,.17,th.trunk)}
-if(HILLS){ // Meadow on Medium and up: a fuller, sunlit crown (shaded core, ring, sunny top, a few low drooping clusters).
+if(MDW){ // Meadow on Medium and up: a fuller, sunlit crown (shaded core, ring, sunny top, a few low drooping clusters).
 // It takes exactly the same rng() values as the plain crown below, so every graphics setting builds the same arena; extra randomness comes from crng.
 const r1=rng()*3,r2=rng()*3,ring=[];for(let i=0;i<5;i++)ring.push([i*1.257+rng()*.5,3.2+rng()*.7,1.6+rng()*.5,1.4+rng()*.4,1.6+rng()*.5,rng()*3]);
 const lf=leaf,core=lerpC(lf,0x000000,.28),mid=lerpC(lf,0x000000,.1),sun=lerpC(lf,0xf0ffd0,.2),top=lerpC(lf,0xf6ffe0,.32);
@@ -462,10 +462,11 @@ const LVD=opt.level&&typeof LV_REG!=="undefined"&&LV_REG[opt.level];
 if(opt.waves&&!(LVD&&LVD.pack===-1))arenaPack(LVD&&LVD.pack!=null?LVD.pack:((seed>>>0)>>3)%4,LVD);
 if(LVD){ // a Monster Rush level builds all of its own scenery (js/06h-lv-*.js)
 let nl=0,ne=0;WORLD.lvAnim=[];
-const c={blk,reg,P,glow,solid,grp,rng,crng,rr,cr,pick,cpick,free,place,pc,crateAt,crate,barrel,rock,lerpC,th,key,H,PI,U,LOD,
+const c={fx:typeof MapFx!=="undefined"?MapFx:null,blk,reg,P,glow,solid,grp,rng,crng,rr,cr,pick,cpick,free,place,pc,crateAt,crate,barrel,rock,lerpC,th,key,H,PI,U,LOD,
+// own=true: the flicker phase comes from the looks stream, so an effect's lamp never moves the collision stream.
 // extra=true: a lamp that only lights its surroundings on High and Ultra (up to 4 more), so lanterns and torches you can see cast real light there
 // while Low keeps its original 4 lights and costs no more
-light:(x,y,z,col,int,dist,extra)=>{if(SOFT)return null;if(extra){if((LOD.post|0)<2||ne>=4)return null;ne++}else{if(nl>=4)return null;nl++}const l=new T.PointLight(col,(int||1.2)*PLK(dist||24,1.6),PLR(dist||24,1.6),PLD);l.position.set(x,y,z);l.userData.base=(int||1.2)*PLK(dist||24,1.6);l.userData.ph=rng()*9;grp.add(l);WORLD.lights.push(l);return l},
+light:(x,y,z,col,int,dist,extra,own)=>{if(SOFT)return null;if(extra){if((LOD.post|0)<2||ne>=4)return null;ne++}else{if(nl>=4)return null;nl++}const l=new T.PointLight(col,(int||1.2)*PLK(dist||24,1.6),PLR(dist||24,1.6),PLD);l.position.set(x,y,z);l.userData.base=(int||1.2)*PLK(dist||24,1.6);l.userData.ph=(own?crng:rng)()*9;grp.add(l);WORLD.lights.push(l);return l},
 halo:(x,y,z,col,s,op)=>{const h=new T.Sprite(new T.SpriteMaterial({map:SOFTDOT,color:col,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:op==null?.7:op,fog:false}));h.scale.setScalar(s||2);h.position.set(x,y,z);h.raycast=()=>{};h.userData.op=h.material.opacity;grp.add(h);(WORLD.halos=WORLD.halos||[]).push(h);return h},
 add:o=>{o.traverse(m=>{m.raycast=()=>{}});grp.add(o);return o},
 anim:fn=>{WORLD.lvAnim.push(fn)}};
@@ -521,21 +522,26 @@ grp.add(g);WORLD.flames.push({g,fl,halo,y:pedH+ch/2,ph,fixed:1})}
 WORLD.dv={vy:.15,top:6.8};
 mkMotes(grp,Math.max(8,Math.round(320*LOD.dust)),0xd8e4ff,.1,.5,6.5)}
 }
-if(!WORLD.dust&&!opt.parkour){const M=th.motes||{meadow:[0xfff0a8,.13,.75,10,.06,.15],sunset:[0xffa24a,.15,.85,12,.45],frost:[0xffffff,.14,.9,12,-1.1,.55],neon:[0x4ffff0,.12,.85,12,.55],desert:[0xffe6b0,.12,.8,5,.05,2.4],autumn:[0xffa84a,.15,.8,12,-.25,.8],toxic:[0x9aff5a,.13,.85,12,.5]}[key];
+if(!WORLD.dust&&!opt.parkour){const M=th.fxMotes&&typeof MapFx!=="undefined"&&MapFx.tierOk(2)?null:th.motes||{meadow:[0xfff0a8,.13,.75,10,.06,.15],sunset:[0xffa24a,.15,.85,12,.45],frost:[0xffffff,.14,.9,12,-1.1,.55],neon:[0x4ffff0,.12,.85,12,.55],desert:[0xffe6b0,.12,.8,5,.05,2.4],autumn:[0xffa84a,.15,.8,12,-.25,.8],toxic:[0x9aff5a,.13,.85,12,.5]}[key];
 if(M){mkMotes(grp,Math.max(10,Math.round(220*LOD.dust)),M[0],M[1],M[2],M[3]);WORLD.dv={vy:M[4],top:M[3],wx:M[5]||0}}}
 if(opt.parkour)WORLD.course=PK.build({blk,reg,P,glow,rng,th,key,lerpC,grp,diff:opt.parkour,map:opt.pkmap});
 if(GRASS)Terrain.grass(grp,th,seed>>>0,(x,z)=>free(x,z,.3),fxOn);
 // finish geometry
 const smat=new T.MeshLambertMaterial({vertexColors:true});
 const amp0=(Tune.n("gfx.wind",.14,0,.4)*(th.snow?.6:1)).toFixed(3);
-if(solid.w){const amp=+amp0;smat.onBeforeCompile=sh=>{sh.uniforms.windT=Sky.u.time;sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float sw;uniform float windT;").replace("#include <begin_vertex>",`#include <begin_vertex>
-float wp=windT*1.6+position.x*.21+position.z*.17;transformed.xz+=sw*${amp.toFixed(3)}*vec2(sin(wp)+.4*sin(wp*2.7),.6*cos(wp*1.3));`)}}
-if(fxOn)fogFx(smat,"s"+(solid.w?"w"+amp0:""));
+// Corrupt jitter (theme.jitter = metres): prop vertices snap to a grid of that size and shiver at 7 Hz; uJ is 0 under reduced motion (visual only, boxes are untouched)
+const jt=+th.jitter>0?+th.jitter:0;
+if(solid.w||jt>0){const amp=+amp0;smat.onBeforeCompile=sh=>{sh.uniforms.windT=Sky.u.time;if(jt>0)sh.uniforms.uJ=typeof MapFx!=="undefined"?MapFx.U.jit:{value:1};
+sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+(solid.w?"attribute float sw;":"")+"uniform float windT;"+(jt>0?"uniform float uJ;":""))
+.replace("#include <begin_vertex>","#include <begin_vertex>\n"+(solid.w?`float wp=windT*1.6+position.x*.21+position.z*.17;transformed.xz+=sw*${amp.toFixed(3)}*vec2(sin(wp)+.4*sin(wp*2.7),.6*cos(wp*1.3));`:"")+(jt>0?`transformed=floor(transformed/${jt.toFixed(3)}+.5)*${jt.toFixed(3)}+${jt.toFixed(3)}*vec3(sin(floor(windT*7.)*1.7+position.x),0.,cos(floor(windT*7.)*1.3+position.z))*uJ;`:""))}}
+if(fxOn)fogFx(smat,"s"+(solid.w?"w"+amp0:"")+(jt>0?"j"+jt:""));else if(jt>0)smat.customProgramCacheKey=()=>"sj"+jt+(solid.w?"w"+amp0:"");
 const sm=solid.mesh(smat);sm.castShadow=true;sm.receiveShadow=true;grp.add(sm);
 if(glow.p.length){const gmesh=glow.mesh(WORLD.glowM=new T.MeshBasicMaterial({vertexColors:true}));grp.add(gmesh)}
 sc.add(grp);WORLD.group=grp;WORLD.theme=key;WORLD.seed=seed;try{Echo.set(opt.level?"lv_"+opt.level:key)}catch(e){}
 if(!ruin)bakeGround(gt,th,!LOD.sh);else if(!LOD.sh)sun.intensity*=.35
 MISTU.cloudK.value=0;if(!ruin&&!opt.level&&!opt.parkour&&!opt.empty&&S.gfx<=2&&!(th.night>.3))try{Atmos.build(grp,th)}catch(e){}
+// Frostbite stage: a light snowfall over the arena (about a third of the Frozen Pass level's), Medium and up; weather() returns null on Low and Potato
+if(key==="frost"&&!opt.level&&!opt.parkour&&!opt.empty&&S.gfx<=2)try{MapFx.weather(grp,{name:"snowfall",n:2000,box:{x0:-38,x1:38,y0:0,y1:12,z0:-38,z1:38},vy:-1.6,sway:.5,size:.12,core:.3,col:0xdce9f5,additive:false,alpha:.4,seed:507})}catch(e){}
 // spawn points (farthest-point sampling over free ground)
 const cand=[];for(let i=0;i<400&&cand.length<60;i++){const [x,z]=P2(8);if(free(x,z,1.3)&&!blocked(x,z,0,1.2))cand.push([x,z])}
 const sp=[];if(cand.length){sp.push(cand[0]);while(sp.length<14&&sp.length<cand.length){let bi=-1,bd=-1;cand.forEach((c,i)=>{let m=1e9;for(const s of sp)m=Math.min(m,Math.hypot(c[0]-s[0],c[1]-s[1]));if(m>bd){bd=m;bi=i}});sp.push(cand[bi]);cand.splice(bi,1)}}
@@ -555,7 +561,7 @@ for(let r=0;r<60;r++){const x=(rnd()-.5)*(H*2-8),z=(rnd()-.5)*(H*2-8);if(Math.hy
 function worldFrame(dt,t){
 YardArt.frame(dt);
 if(WORLD.lvAnim)for(const f of WORLD.lvAnim)try{f(dt,t)}catch(e){}
-Sky.m.position.copy(cam.position);Sky.u.time.value=t;
+Sky.m.position.copy(cam.position);Sky.u.time.value=t;if(typeof MapFx!=="undefined")MapFx.frame(dt,t);
 const lm=Light.lampMul;for(const l of WORLD.lights)l.intensity=lm*l.userData.base*(.82+.18*Math.sin(t*7+l.userData.ph)*Math.sin(t*2.3+l.userData.ph*2)+(Math.sin(t*31+l.userData.ph)>.97?-.4:0));
 if(WORLD.dust){const dv=WORLD.dv||{vy:.15,top:6.8},wx=(dv.wx||0)*(1+.6*Math.max(0,Math.sin(t*.23))*Math.sin(t*.71)),a=WORLD.dust.geometry.attributes.position,up=dv.vy>0;for(let i=0;i<a.count;i++){let y=a.getY(i)+dt*dv.vy*(1+i%3*.4);if(up){if(y>dv.top)y=.2}else if(y<0)y=dv.top;a.setY(i,y);let x=a.getX(i)+(Math.sin(t*.3+i)*.1+wx*(1+i%5*.15))*dt;if(x>H)x-=H*2;a.setX(i,x)}a.needsUpdate=true}
 if(WORLD.flames)for(const c of WORLD.flames){const f=.9+.1*Math.sin(t*9+c.ph)+.06*Math.sin(t*23+c.ph*3);c.fl.scale.set(f,.8+.4*f,f);c.halo.material.opacity=(.5+.3*f)*lm;if(!c.fixed){c.g.position.y=c.y+Math.sin(t*.8+c.ph)*.12;c.g.rotation.y=t*.2+c.ph}}}

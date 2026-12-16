@@ -1,0 +1,8 @@
+{
+ "low": { "calls": 0, "trisPct": 0 },
+ "potato": { "calls": 0, "trisPct": 0 },
+ "medium": { "calls": 6, "trisPct": 12 },
+ "high": { "calls": 8, "trisPct": 12 },
+ "ultra": { "calls": 10, "trisPct": 12 },
+ "terrainMaps": ["sunset", "frost", "neon", "desert", "autumn", "toxic"]
+}

@@ -201,6 +201,46 @@
    "calls": 10,
    "tris": 8770,
    "ms": 0.02
+  },
+  "medium frost eye": {
+   "calls": 34,
+   "tris": 88868,
+   "ms": 0.19
+  },
+  "medium frost overview": {
+   "calls": 35,
+   "tris": 88928,
+   "ms": 0.19
+  },
+  "medium desert eye": {
+   "calls": 33,
+   "tris": 89320,
+   "ms": 0.18
+  },
+  "medium desert overview": {
+   "calls": 33,
+   "tris": 89320,
+   "ms": 0.19
+  },
+  "low frost eye": {
+   "calls": 17,
+   "tris": 38664,
+   "ms": 0.07
+  },
+  "low frost overview": {
+   "calls": 17,
+   "tris": 38664,
+   "ms": 0.1
+  },
+  "low desert eye": {
+   "calls": 17,
+   "tris": 38972,
+   "ms": 0.09
+  },
+  "low desert overview": {
+   "calls": 17,
+   "tris": 38972,
+   "ms": 0.08
   }
  }
 }

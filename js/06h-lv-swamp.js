@@ -45,11 +45,16 @@ return true};
 const barrel=(x,z,tip)=>{if(!free(x,z,.8))return false;const ry=rng()*3;
 if(tip){P("cyl",x,.45,z,.9,1.1,.9,0xd8c028,ry,.6,null,0,PI/2);P("cyl",x-.56*Math.cos(ry),.45,z+.56*Math.sin(ry),.8,.04,.8,0x9dff3a,ry,1,null,0,PI/2);return true}
 reg(x,z,.9,.9,1.1);P("cyl",x,.55,z,.9,1.1,.9,0xd8c028,0,.6);P("cyl",x,.4,z,.94,.14,.94,0x2a2a10,0,1);P("cyl",x,.8,z,.94,.14,.94,0x2a2a10,0,1);P("cyl",x,1.12,z,.8,.04,.8,0x9dff3a,0,1,glow);return true};
-// toxic pool: flat glowing disc on dark water; bubbling pools get a pulsing ring (animated below)
-const bubs=[];
+// toxic pool: flat glowing disc on dark water; bubbling pools get a pulsing ring (animated below).
+// With MapFx (Medium and up) the glowing top is the animated slime liquid instead (one instanced mesh over every pool) and the pulsing rings give way to its rising bubbles;
+// the static top and ring are still built, in the same order, whenever MapFx is missing or says no (Low and Potato), and as a fallback if the liquid comes back null.
+const bubs=[],LQ=!!(c.fx&&c.fx.tierOk(2)),pl=[],late=[];
+const ring=(x,z,ph)=>{const m=new T.Mesh(new T.RingGeometry(.35,.5,14),new T.MeshBasicMaterial({color:0xc8ff60,transparent:true,opacity:.6,depthWrite:false,fog:false}));m.rotation.x=-PI/2;m.position.set(x,.09,z);c.add(m);bubs.push({m,ph})};
 const pool=(x,z,r,bub)=>{if(!free(x,z,r+.6))return false;
-P("cyl",x,.02,z,r*2.3,.03,r*2.3,water,0,1);P("cyl",x,.05,z,r*2,.05,r*2,0x9dff3a,0,1,glow);P("cyl",x,.07,z,r*1.1,.04,r*1.1,0xd8ff60,0,1,glow);
-if(bub){c.halo(x,.4,z,0x9dff40,r*2.4,.4);const m=new T.Mesh(new T.RingGeometry(.35,.5,14),new T.MeshBasicMaterial({color:0xc8ff60,transparent:true,opacity:.6,depthWrite:false,fog:false}));m.rotation.x=-PI/2;m.position.set(x,.09,z);c.add(m);bubs.push({m,ph:rng()*6.28})}
+P("cyl",x,.02,z,r*2.3,.03,r*2.3,water,0,1);
+const top=()=>{P("cyl",x,.05,z,r*2,.05,r*2,0x9dff3a,0,1,glow);P("cyl",x,.07,z,r*1.1,.04,r*1.1,0xd8ff60,0,1,glow)};
+if(LQ){pl.push({x,z,w:r*2,d:r*2,ry:0});late.push(top)}else top();
+if(bub){c.halo(x,.4,z,0x9dff40,r*2.4,.4);const ph=rng()*6.28;if(LQ)late.push(()=>ring(x,z,ph));else ring(x,z,ph)}
 return true};
 // giant mushroom: thick pale stem, spotted dome cap; some caps glow purple
 const mushroom=(x,z)=>{if(!free(x,z,1.4))return false;const h=rr(1.8,3),r=rr(.9,1.4),pur=rng()<.35,cap=pur?0xa050e0:pick([0xb8483a,0xc0a040,0x9a3a6a]),sp=pur?0xf0d8ff:0xf4f0d0;
@@ -83,6 +88,10 @@ place(c.pc(8),mangrove,6);
 place(3,(x,z)=>pool(x,z,rr(2.4,3.2),true),10);
 c.anim((dt,t)=>{for(const b of bubs){const u=(t*.45+b.ph)%1,s=1+u*2.2;b.m.scale.set(s,s,1);b.m.material.opacity=.6*(1-u)}});
 place(c.pc(7),(x,z)=>pool(x,z,rr(2,3.4),false),8);
+// signature (MapFx, looks only): slime liquid over every pool and bubbles rising out of it; when there is no liquid the static pools stay
+if(c.fx){const L=c.fx.liquid(c.grp,pl,{name:"liquid",deep:0x2a4a12,shallow:0x9dff3a,foam:0xd8ff9a,speed:.6,y:.1,amp:.03,seed:606,seg:12});
+c.fx.bubbles(c.grp,pl,{name:"bubbles",count:5,seed:607});
+if(!L)for(const f of late)f()}else for(const f of late)f();
 place(c.pc(10),(x,z)=>barrel(x,z,rng()<.3),6);
 place(c.pc(12),mushroom,6);
 place(c.pc(10),reeds,6);

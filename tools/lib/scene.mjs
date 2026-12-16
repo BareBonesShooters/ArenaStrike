@@ -61,3 +61,16 @@ export async function renderView(page, { map, view, tier, seed = 777, png = true
     return { png: url, calls, tris, ms };
   }, { map, view, tier, seed, png, code, reps, pre });
 }
+
+// Camera code for the map review tools (tools/map-shots.mjs, tools/probe-maps.mjs); pass as renderView's `code`.
+// centre: the arena middle at eye height, looking out over the walls so the horizon is in frame
+// spawn: the player spawn view (same as VIEWS.eye)
+// boss: the arena centre, where the boss pack stands, seen from 14 m (an approximation: the real boss spot depends on the level)
+export const SPOTS = {
+  centre: "cam.fov=70;cam.position.set(0,1.7,0);cam.lookAt(0,7,-110);",
+  spawn: VIEWS.eye,
+  boss: "cam.fov=62;cam.position.set(14,3.2,14);cam.lookAt(0,1.8,0);",
+  // pool: not in the default set (--spots pool): about 3 m beyond the edge of the first liquid patch (Toxic Bog, Molten Forge, Frozen pools...), 1.8 m up, looking down at it,
+  // so the liquid fills the frame instead of showing as slivers; maps or tiers without a liquid mesh get the spawn view
+  pool: "(()=>{let m=null;sc.traverse(o=>{if(!m&&o.isInstancedMesh&&o.name==='fx:liquid')m=o});if(!m){"+VIEWS.eye+"return}const q=new T.Matrix4();m.getMatrixAt(0,q);q.premultiply(m.matrixWorld);const p=new T.Vector3().setFromMatrixPosition(q),r=Math.max(new T.Vector3().setFromMatrixScale(q).x,2)*.5,d=(r+2.2)*.7071;cam.fov=62;cam.position.set(p.x+d,1.9,p.z+d);cam.lookAt(p.x,.1,p.z)})();",
+};
