@@ -1,0 +1,71 @@
+{
+  "profile": "tier2 throttle4",
+  "limitMs": 250,
+  "maps": {
+    "meadow": {
+      "ms": 129.5,
+      "warmMs": 13
+    },
+    "sunset": {
+      "ms": 112.1,
+      "warmMs": 13
+    },
+    "frost": {
+      "ms": 114.1,
+      "warmMs": 29
+    },
+    "neon": {
+      "ms": 84,
+      "warmMs": 19
+    },
+    "desert": {
+      "ms": 97.6,
+      "warmMs": 12
+    },
+    "autumn": {
+      "ms": 114.2,
+      "warmMs": 12
+    },
+    "toxic": {
+      "ms": 91.5,
+      "warmMs": 13
+    },
+    "ruin": {
+      "ms": 33.3,
+      "warmMs": 12
+    },
+    "lv-hollow": {
+      "ms": 39.1,
+      "warmMs": 12
+    },
+    "lv-dunes": {
+      "ms": 36.4,
+      "warmMs": 12
+    },
+    "lv-corrupt": {
+      "ms": 30.9,
+      "warmMs": 12
+    },
+    "lv-spire": {
+      "ms": 30,
+      "warmMs": 11
+    },
+    "lv-frost": {
+      "ms": 41.2,
+      "warmMs": 13
+    },
+    "lv-swamp": {
+      "ms": 54.3,
+      "warmMs": 17
+    },
+    "lv-forge": {
+      "ms": 39.2,
+      "warmMs": 12
+    },
+    "lv-temple": {
+      "ms": 34.2,
+      "warmMs": 12
+    }
+  },
+  "slow": []
+}

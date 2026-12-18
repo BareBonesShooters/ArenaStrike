@@ -4,7 +4,7 @@
 //  - Solo/Party moves between the two sides of a game and back; the level arrows change the preview only, and only for Monster Rush and Co-op
 //  - the difficulty note and the tiles read the game's own data; claiming from the pass card works and the card follows
 //  - a finished match writes S.ms once, and a save without S.ms loads
-//  - map pictures: the banner shows the map of the selected mode or level and changes with the level arrows; nothing under assets/maps is fetched at boot or on Low;
+//  - map pictures: the banner shows the map of the selected mode or level and changes with the level arrows; nothing under assets/maps is fetched at boot, and on Low the banner fetches none (only the backdrop behind the lobby does, after a change);
 //    at most the shown picture and the next level are fetched; no request fails; the level name and note keep 4.5:1 over every one of the pictures; no layout shift; reduced motion: no fade
 //  - blur budget: at most two blurred elements while the lobby shows; no sideways page scroll at 1440x900, 844x390, 390x844; PLAY on screen
 import { openGame } from "./lib/browser.mjs";
@@ -181,7 +181,8 @@ for (const [w, h, mobile] of [[1440, 900, false], [844, 390, true], [390, 844, t
   try {
     const p = g.page, got = () => p.evaluate(P => performance.getEntriesByType("resource").map(e => e.name).filter(n => n.includes(P)).map(n => n.split("/").pop()), PICS);
     const boot = await got();
-    await p.evaluate(() => { try { Title.end(); } catch (e) {} try { document.getElementById("arena-entry")?.remove(); } catch (e) {} state = "lobby"; goLobby(); sel = "waves"; lvPreview = 0; lobbyUI(); });
+    // the mode is chosen before the lobby opens: the backdrop behind the lobby asks for its own first picture on entry, and it must be the same level 1 the banner shows
+    await p.evaluate(() => { sel = "waves"; lvPreview = 0; try { Title.end(); } catch (e) {} try { document.getElementById("arena-entry")?.remove(); } catch (e) {} state = "lobby"; goLobby(); lobbyUI(); });
     await p.waitForTimeout(900);
     const lobby = [...new Set(await got())].sort();
     report("pic-boot", boot.length === 0, boot.length ? "fetched at boot: " + boot : "nothing under assets/maps is fetched before the lobby shows");
@@ -237,6 +238,7 @@ for (const [label, tier, rm] of [["reduced-motion", 1, true], ["low", 3, false],
   try {
     const p = g.page;
     if (rm) await p.emulateMedia({ reducedMotion: "reduce" });
+    const boot = await p.evaluate(P => performance.getEntriesByType("resource").map(e => e.name).filter(n => n.includes(P)), PICS); // nothing under assets/maps before the lobby is entered
     await p.evaluate(() => { try { Title.end(); } catch (e) {} try { document.getElementById("arena-entry")?.remove(); } catch (e) {} state = "lobby"; goLobby(); sel = "waves"; lvPreview = 0; lobbyUI(); });
     await p.waitForTimeout(600);
     if (rm) {
@@ -244,10 +246,12 @@ for (const [label, tier, rm] of [["reduced-motion", 1, true], ["low", 3, false],
       const r = await p.evaluate(() => { const t = document.querySelector("#mchead .mc-pic.top"), c = getComputedStyle(t); return { id: t.getAttribute("src").split("/").pop(), now: t.classList.contains("now"), on: t.classList.contains("on"), op: +c.opacity, dur: c.transitionDuration }; });
       report("pic-reduced-motion", r.id === "lv-dunes.webp" && r.now && !r.on && r.op === 1 && parseFloat(r.dur) < 0.001, JSON.stringify(r));
     } else {
-      const r = await p.evaluate(P => ({ lite: document.body.classList.contains("lite"), pic: document.getElementById("mchead").classList.contains("pic"), display: getComputedStyle(document.getElementById("mcpa")).display, src: document.getElementById("mcpa").getAttribute("src"), got: performance.getEntriesByType("resource").filter(e => e.name.includes(P)).length }), PICS);
+      // Low and Potato: the mode-card banner draws and fetches nothing. The backdrop behind the lobby (#bk, js/10g-backdrop.js) does fetch after a change, so every file under assets/maps must be one #bk asked for
+      const files = P => p.evaluate(P => [...new Set(performance.getEntriesByType("resource").map(e => e.name).filter(n => n.includes(P)).map(n => n.split("/").pop()))], P);
+      const r = await p.evaluate(() => ({ lite: document.body.classList.contains("lite"), pic: document.getElementById("mchead").classList.contains("pic"), display: getComputedStyle(document.getElementById("mcpa")).display, srcs: ["mcpa", "mcpb", "mcpc"].map(i => document.getElementById(i).getAttribute("src")), bk: [...document.querySelectorAll("#bk .bk-pic")].map(e => (e.getAttribute("src") || "").split("/").pop()).filter(Boolean) }));
       await p.click('[data-a="lvnext"]'); await p.waitForTimeout(300);
-      const after = await p.evaluate(P => performance.getEntriesByType("resource").filter(e => e.name.includes(P)).length, PICS);
-      report("pic-" + label, r.lite && !r.pic && r.display === "none" && !r.src && r.got === 0 && after === 0, JSON.stringify({ ...r, after }));
+      const got = await files(PICS), bk = await p.evaluate(() => [...document.querySelectorAll("#bk .bk-pic")].map(e => (e.getAttribute("src") || "").split("/").pop()).filter(Boolean));
+      report("pic-" + label, r.lite && !r.pic && r.display === "none" && r.srcs.every(x => !x) && boot.length === 0 && got.length > 0 && got.every(f => bk.includes(f)), JSON.stringify({ ...r, boot, got, bk }));
     }
     report("pic-errors " + label, !g.errors.some(e => !/ERR_NAME_NOT_RESOLVED|ERR_INTERNET|Failed to load resource/.test(e)), JSON.stringify(g.errors.slice(0, 3)));
   } finally { await g.close(); }

@@ -13,7 +13,7 @@ function enterEl(el){if(!el)return;clearTimeout(el._en);el.classList.remove("ent
 function show(v){
 if(v!=="pg")LoadoutPreview.stop();
 try{if(v==="lobby"&&!bkReady)backdrop()}catch(e){}
-if(v==="")bkReady=false;
+if(v===""){bkReady=false;try{Backdrop.leave()}catch(e){}}
 try{if(view==="pg"&&v!=="pg"&&typeof Thumb!=="undefined")Thumb.flush()}catch(e){}
 try{if(v!==view)snd("whoosh",.55);Mus.view(v)}catch(e){}
 for(const id of["lobby","pg","ps","end"]){const el=$(id);if(!el)continue;const was=el.classList.contains("hid");el.classList.toggle("hid",id!==v);if(was&&id===v)enterEl(el)}
@@ -142,7 +142,9 @@ const t=lvm?(d?d.n:"Level "+(lvPreview+1)):(MD.find(m=>m[0]===sel)||MD[0])[1];
 $("lvcap").textContent=lvm?"Level "+(lvPreview+1)+" of "+n:MCAP[sel]||"";
 $("lvt").textContent=t;
 $("lvnote").textContent=sel==="coop"?"Preview only. Online co-op plays one arena":lvm?"Levels change as waves go on":"";
-hide("lvarr",!lvm);mcPic(mapPic(sel,lvPreview),lvm?[mapPic(sel,lvPreview-1),mapPic(sel,lvPreview+1)]:[])}
+hide("lvarr",!lvm);mcPic(mapPic(sel,lvPreview),lvm?[mapPic(sel,lvPreview-1),mapPic(sel,lvPreview+1)]:[]);
+try{Backdrop.want(mapPic(sel,lvPreview))}catch(e){} // the 3D world behind the lobby follows the same choice (js/10g-backdrop.js; only recorded until the lobby is entered)
+}
 // the picture in the banner: the map the mode plays on (assets/maps/<id>.webp, made by tools/make-map-thumbs.mjs). Monster Rush and Co-op follow the level arrows; the other modes pick
 // their map at random for every match (or, for parkour, from five), so each shows the outdoor map that fits it best. "ruin" is the fallback for a mode this table does not know
 const MPIC={duel:"desert",gg:"neon",party:"toxic",duel1:"frost",range:"autumn",parkour:"sunset",tut:"meadow",battle_sim:"meadow",sandbox:"meadow"};

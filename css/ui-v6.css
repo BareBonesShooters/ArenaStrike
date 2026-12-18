@@ -619,3 +619,25 @@ html.mobile-ui #pg .sheet{-webkit-backdrop-filter:none!important;backdrop-filter
 }
 /* the six drifting dots of a finisher picture are decoration; 8 to 39 cards of them were a lot of infinite animations, so cards keep the icon and the panel keeps the dots */
 .shc .th.fin i{display:none}
+
+/* ---- the lobby backdrop (js/10g-backdrop.js BackdropPic): a full-screen map picture between the canvas (z 0, earlier in the page) and the lobby (z 20). Three img layers, no src until asked for.
+   Fades are opacity only (--bk-fade 420 ms, inside the 600 ms rebuild debounce); the scrim is on whenever the lobby backdrop is, over a picture and over the live world (without it a bright live world, Frost or Lv-frost, put the deck's orange captions at 2.7:1, see docs/lobby-backdrop/README.md), and is darker from Medium up, where the glass is translucent. A held picture (Low, Potato, or a map kept as a picture) drifts: one CSS animation on
+   the one .hold layer, transform only, scale 1 to 1.06 with the shift inside the overscan (scale 1.06 leaves 3% a side; translate comes first, so the on-screen shift is 2% and 1.5%, not scaled up), 50 s each way, ease-in-out, alternate.
+   No filter, no blur: the glass of the deck blurs this on Medium and up and is solid on Low. The pictures are 800x186 banners, so cover upscales them about 4x (docs/lobby-backdrop/README.md). */
+#bk{display:none;position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;isolation:isolate;--bk-fade:420ms}
+#bk.on{display:block}
+#bk .bk-pic{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:50% 45%;opacity:0;pointer-events:none;user-select:none}
+#bk .bk-pic.on,#bk .bk-pic.out{transition:opacity var(--bk-fade) var(--ease-out)}
+#bk .bk-pic.on,#bk .bk-pic.now{opacity:1}
+#bk .bk-pic.now{transition:none}
+#bk .bk-pic.out{opacity:0}
+#bk::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity var(--bk-fade) var(--ease-out);background:linear-gradient(180deg,rgba(21,19,15,.62) 0,rgba(21,19,15,.36) 30%,rgba(21,19,15,.36) 62%,rgba(21,19,15,.72) 100%)}
+#bk.on::after{opacity:1}
+/* Medium and up: the glass is a 60% fill over a 18px blur, so a bright live world (Frost, Lv-frost, Desert) comes through it; the same scrim as Low left the orange captions at 3.6:1. Darker gradient, same one element, opacity only. */
+body:not(.lite) #bk::after{background:linear-gradient(180deg,rgba(21,19,15,.9) 0,rgba(21,19,15,.74) 30%,rgba(21,19,15,.74) 62%,rgba(21,19,15,.9) 100%)}
+@keyframes bkdrift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-2%,-1.5%,0) scale(1.06)}}
+@media (prefers-reduced-motion:no-preference){#bk .bk-pic.hold{will-change:transform;animation:bkdrift 50s ease-in-out infinite alternate}}
+body.pg-open #bk .bk-pic,#bk.paused .bk-pic{animation-play-state:paused}
+body.reduce-motion #bk .bk-pic{animation:none;will-change:auto}
+@media (prefers-reduced-motion:reduce){#bk .bk-pic.on,#bk .bk-pic.out,#bk::after{transition:none}}
+body.reduce-motion #bk .bk-pic.on,body.reduce-motion #bk .bk-pic.out,body.reduce-motion #bk::after{transition:none}

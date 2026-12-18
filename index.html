@@ -101,6 +101,7 @@
 <link rel="preload" as="script" href="js/10d-ui-chrome.js">
 <link rel="preload" as="script" href="js/10e-menu-nav.js">
 <link rel="preload" as="script" href="js/10f-pause-ui.js">
+<link rel="preload" as="script" href="js/10g-backdrop.js">
 <link rel="preload" as="script" href="js/11-main-loop.js">
 <script defer src="js/vendor/howler-2.2.4.min.js"></script>
 <!-- PeerJS loads on demand (js/09-party-online.js needPeer) so it never blocks the first paint -->
@@ -113,6 +114,7 @@
 <symbol id="i-n-dots" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol><symbol id="i-n-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
 </defs></svg>
 
+<div id="bk" aria-hidden="true"><img class="bk-pic" alt="" decoding="async" draggable="false"><img class="bk-pic" alt="" decoding="async" draggable="false"><img class="bk-pic" alt="" decoding="async" draggable="false"></div>
 <div id="hud" class="hid">
 <div id="hpw" class="hudp"><svg class="ic"><use href="#i-heart"/></svg><div class="hpbar"><i id="hp"></i></div><b id="hpn">100</b><span class="cn"><svg class="ic"><use href="#i-coin"/></svg><b id="coins">0</b></span></div>
 <div id="arm" class="hid"></div><div id="lowl" class="hid" role="status"></div>
@@ -287,6 +289,7 @@
 <script type="text/x-deferred" data-src="js/10d-ui-chrome.js"></script>
 <script type="text/x-deferred" data-src="js/10e-menu-nav.js"></script>
 <script type="text/x-deferred" data-src="js/10f-pause-ui.js"></script>
+<script type="text/x-deferred" data-src="js/10g-backdrop.js"></script>
 <script type="text/x-deferred" data-src="js/11-main-loop.js"></script>
 <script type="module" src="js/00b-boot.js"></script>
 <!-- boot watchdog: if a game file fails to load (an incomplete upload, a flaky connection), the module never runs and the title would sit there

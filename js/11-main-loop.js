@@ -3,7 +3,8 @@
 function backdrop(){
 bkReady=true;clearEnts();Fx.clear();endEmote();
 buildWorld("meadow",918273,{});
-cam.fov=58;cam.updateProjectionMatrix()}
+cam.fov=58;cam.updateProjectionMatrix();
+try{Backdrop.enter()}catch(e){console.error(e)}}
 
 // Four quality levels plus a render scale. Auto first shrinks the render resolution (down to half) whenever play averages under ~38 fps, drops a whole level once that is not enough, and
 // wins resolution back only up to the last scale that held, so it never pulses. Picking a level by hand turns all of that off.
@@ -365,7 +366,7 @@ function goSeg(i){clearSeg();seg=((i%SEGS.length)+SEGS.length)%SEGS.length;segT=
 try{START[SEGS[seg]]();fails=0}catch(err){console.error(err);clearSeg();if(++fails<SEGS.length)goSeg(seg+1);else{fails=0;end()}}}
 function begin(){
 try{
-on=true;state="title";bkReady=true;clearEnts();Fx.clear();endEmote();
+on=true;state="title";bkReady=true;clearEnts();Fx.clear();endEmote();try{Backdrop.leave()}catch(e){}
 cam.fov=66;cam.updateProjectionMatrix();
 const el=$("title");
 fade=document.createElement("div");fade.style.cssText="position:fixed;inset:0;background:#000;opacity:0;transition:opacity .4s;pointer-events:none;z-index:-1";el.appendChild(fade);

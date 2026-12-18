@@ -293,3 +293,23 @@ reset(2);const P1=[{x:0,z:0,w:2,d:2,ry:0}],o={name:"l",deep:1,shallow:2,foam:3,s
 assert.equal(MapFx.liquid(grp(),P1,o).material.uniforms.uCoreK.value,0,"no core by default");
 const m=MapFx.liquid(grp(),P1,Object.assign({core:0xffd24a,coreK:5},o));assert.equal(m.material.uniforms.uCoreK.value,1,"capped at 1");assert.equal(m.material.uniforms.uCore.value.hex,0xffd24a);
 assert.equal(m.count,1);assert.ok(/uCore/.test(m.material.fragmentShader))});
+
+// MapFx.quiet: the lobby backdrop's own build turns every signature effect and lightning off (js/10g-backdrop.js), on every tier; liquid is the floor of Forge and Swamp and stays
+const QW=()=>({name:"w",n:500,box,vy:.1,size:.1,col:0xffffff,alpha:.4,seed:1});
+const quietCalls=()=>({weather:()=>MapFx.weather(grp(),QW()),streaks:()=>MapFx.streaks(grp(),SO()),band:()=>MapFx.band(grp(),BO()),bubbles:()=>MapFx.bubbles(grp(),PATCHES,{name:"bubbles",count:5,seed:3}),footprints:()=>MapFx.footprints(grp(),{name:"footprints"}),vines:()=>MapFx.vines(grp(),[{x:1,y:6,z:2}],{name:"vines"}),shafts:()=>MapFx.shafts(grp(),{name:"shafts",count:8})});
+test("quiet(true) makes weather and lightning inert on every tier and registers nothing",()=>{
+try{for(const g of[0,1,2]){reset(g);skyRig();MapFx.quiet(true);
+for(const[k,f]of Object.entries(quietCalls()))assert.equal(f(),null,k+" gfx "+g);
+const L=MapFx.lightning({seed:5,boost:.6});assert.equal(typeof L.frame,"function");const before=ctx.hemi.intensity;for(let t=0;t<120;t+=.05)L.frame(.05,t);assert.equal(ctx.hemi.intensity,before,"lightning never lifts the lights");
+assert.deepEqual(Array.from(MapFx.active()),[],"nothing registered, not even lightning")}}finally{MapFx.quiet(false)}});
+test("quiet(false) restores them",()=>{
+reset(1);MapFx.quiet(true);MapFx.quiet(false);
+for(const[k,f]of Object.entries(quietCalls()))assert.ok(f(),k+" is back");
+skyRig();MapFx.lightning({seed:5});assert.ok(MapFx.active().includes("lightning"));
+MapFx.quiet(true);MapFx.quiet(0);assert.ok(quietCalls().weather(),"a falsy value is off");
+reset(1)});
+test("quiet does not change liquid",()=>{
+reset(2);const P1=[{x:0,z:0,w:2,d:2,ry:0}],o={name:"l",deep:1,shallow:2,foam:3,seed:1};
+try{MapFx.quiet(true);assert.ok(MapFx.liquid(grp(),P1,o),"liquid is built");assert.deepEqual(Array.from(MapFx.active()),["l"])}finally{MapFx.quiet(false)}});
+test("clear() leaves quiet alone (buildWorld clears effects inside the lobby build)",()=>{
+reset(1);try{MapFx.quiet(true);MapFx.clear();assert.equal(quietCalls().weather(),null)}finally{MapFx.quiet(false)}});

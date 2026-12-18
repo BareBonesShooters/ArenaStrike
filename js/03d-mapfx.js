@@ -9,6 +9,7 @@ const U={motion:{value:1},jit:{value:1}}; // jit: 1, or 0 under reduced motion (
 const RES={value:900}; // drawing-buffer height in pixels (point sizes), refreshed from frame()
 const MAX_POINTS=[16000,12000,8000,0,0]; // per layer, by S.gfx; lower by measurement on the mid profile
 const live=[];
+let hush=false; // MapFx.quiet: the lobby backdrop builds a world with no signature effects and no lightning (liquid is the floor of Forge and Swamp, it stays)
 let calls=0;
 const gfx=()=>S.gfx|0;
 function reduced(){
@@ -23,6 +24,7 @@ if(obj){obj.name="fx:"+name;obj.userData=obj.userData||{};obj.userData.fx=true;o
 live.push(name)}
 const active=()=>live.slice();
 const closers=[]; // effects that changed the shared lights give them back here
+const quiet=on=>{hush=!!on};
 function clear(){while(closers.length)try{closers.pop()()}catch(e){}live.length=0;calls=0}
 function frame(dt,t){
 if(calls++%30===0){U.motion.value=animated()?1:0;U.jit.value=reduced()?0:1;if(typeof rd!=="undefined"&&rd&&rd.domElement)RES.value=rd.domElement.height||RES.value}}
@@ -37,6 +39,7 @@ const lum=h=>{const r=(h>>16&255)/255,g=(h>>8&255)/255,b=(h&255)/255;return .3*r
 // position is the start point inside the box; the vertex shader wraps y through the box height (vy m/s, negative falls), sways x and z, pulses alpha.
 // Every particle fades out between 1.5 m and fadeNear metres from the camera so nothing covers the crosshair; alpha is capped at .55.
 function weather(grp,o){
+if(hush)return null;
 const n=points(o.n|0);if(n<=0)return null;
 const box=o.box,d=weatherData(n,o.seed||1,box),streak=o.streak>0,H2=Math.max(.01,box.y1-box.y0);
 let pos=d.pos,sd=d.seed,end=null;
@@ -153,6 +156,7 @@ m.frustumCulled=false;reg(o.name||"liquid",m);grp.add(m);return m}
 const HASH=`float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+vec2(1.,1.)),f.x),f.y);}`;
 function streaks(grp,o){
+if(hush)return null;
 if(!tierOk(2)||!o)return null;
 const n=Math.max(1,o.count|0),r=rng(o.seed||1,0x1b873593),len=o.len||7,box=o.box||27;
 const y0=Math.max(0,o.y0==null?.15:o.y0),top=Math.min(.9,o.y1==null?.8:o.y1),span=Math.max(.05,top-y0);
@@ -200,6 +204,7 @@ m.frustumCulled=false;reg(o.name||"streaks",m);grp.add(m);return m}
 // band: a mirage shimmer, ONE open cylinder of radius r around the arena (High and up). A vertex sine wobbles the top edge, the fragment scrolls soft light bands round the horizon.
 // o={name,r,y0,y1,col,alpha,amp,speed}; alpha is capped at .14. It sits past the fog, so it ignores fog (the fog would erase it) and fades to nothing at the top and bottom edges.
 function band(grp,o){
+if(hush)return null;
 if(!tierOk(1)||!o)return null;
 const rad=o.r||230,y0=o.y0==null?0:o.y0,y1=o.y1==null?5:o.y1,h=Math.max(.5,y1-y0);
 const geo=new T.CylinderGeometry(rad,rad,h,96,6,true);geo.translate(0,y0+h/2,0);
@@ -226,6 +231,7 @@ const m=new T.Mesh(geo,mat);m.frustumCulled=false;reg(o.name||"band",m);grp.add(
 // Position is a function of Sky.u.time in the vertex shader: every bubble loops up .rise metres (never above head height), swells, then fades before it pops.
 // Each instance carries (angle, distance from the patch centre, phase, speed) in aS and its size in aSz; the instance matrix only holds the patch centre. Fades out within 4 m of the camera.
 function bubbles(grp,patches,o){
+if(hush)return null;
 if(!tierOk(2)||!patches||!patches.length||!o)return null;
 const per=o.count>0?o.count|0:5,n=patches.length*per,r=rng(o.seed||1,0x2545f491),rise=Math.min(1.2,o.rise||.8),size=o.size||.1;
 const geo=new T.SphereGeometry(1,6,4),aS=new Float32Array(n*4),aSz=new Float32Array(n);
@@ -272,6 +278,7 @@ m.frustumCulled=false;reg(o.name||"bubbles",m);grp.add(m);return m}
 // frame(dt,t) reads the global player P: one print every o.gap metres walked (alternating feet), none while standing still, none after a teleport,
 // none within 1 m of the camera. Older prints shrink a little (instance scale), but only at the moment of a stamp, so nothing is rewritten per frame otherwise.
 function footprints(grp,o){
+if(hush)return null;
 if(!tierOk(1))return null;
 o=o||{};const max=Math.max(4,o.max|0||32),gap=o.gap||1.1;
 const geo=new T.PlaneGeometry(1,1);geo.rotateX(-Math.PI/2);
@@ -333,6 +340,7 @@ float wp=wt*1.8+ip.x*.23+ip.y*.19;vec3 wd=vec3(sin(wp)+.35*sin(wp*2.3+ip.y),0.,.
 // vines: ONE InstancedMesh of single-triangle blades hanging down from each anchor {x,y,z,len?} (Medium and up).
 // Lit and fogged like the world (Lambert plus the world fog chunk); sways like the grass. o={name,len:2.4,col,amp}
 function vines(grp,anchors,o){
+if(hush)return null;
 if(!tierOk(2)||!anchors||!anchors.length)return null;
 o=o||{};const n=anchors.length,r=rng(o.seed||1,0x6d2b79f5),len=o.len||2.4,amp=(o.amp==null?.13:o.amp).toFixed(3);
 const geo=new T.BufferGeometry();
@@ -362,6 +370,7 @@ x.globalCompositeOperation="destination-in";const h=x.createLinearGradient(0,0,6
 shaftTex=new T.CanvasTexture(c)}
 return shaftTex}
 function shafts(grp,o){
+if(hush)return null;
 if(!tierOk(1))return null;
 o=o||{};const N=o.count>0?o.count|0:8,r=rng(o.seed||1,0x3c6ef372),r0=o.r0==null?6:o.r0,r1=o.r1==null?20:o.r1;
 let dx=.4,dy=.7,dz=.3;if(o.dir){dx=o.dir[0];dy=Math.max(.25,o.dir[1]);dz=o.dir[2]}
@@ -406,6 +415,7 @@ let settleFn=null; // puts a strike in flight back at once (a wave phase or Blac
 function settle(){if(settleFn)settleFn()}
 const busyElsewhere=()=>typeof Phase!=="undefined"&&Phase&&(Phase.on||Phase.busy)||typeof Light!=="undefined"&&Light&&Light.busy;
 function lightning(o){
+if(hush)return{frame(){}};
 o=o||{};reg("lightning");
 if(reduced())return{frame(){}};
 const boost=o.boost==null?.6:o.boost,pulses=Math.max(1,Math.min(2,o.pulses||2)),pg=o.pulseGap||.14,dur=.12,span=3600,plan=lightningPlan(o.seed||1,span,o);
@@ -425,4 +435,4 @@ if(k<=0){restore();return}
 if(!dirty&&busyElsewhere())return; // never start a strike on top of a phase or blackout: they snapshot the sky and would write the white back
 if(!dirty){base.i=hemi.intensity;base.h=Sky.u.cH.value.clone();base.m=Sky.u.cM.value.clone();dirty=true}
 hemi.intensity=base.i+boost*k;Sky.u.cH.value.copy(base.h).lerp(white,.7*k);Sky.u.cM.value.copy(base.m).lerp(white,.55*k)}}}
-return{U,MAX_POINTS,reduced,animated,tierOk,points,rng,reg,active,clear,frame,weatherData,weather,liquid,streaks,band,bubbles,footprints,vines,shafts,SWAY,lightningPlan,lightning,settle}})();
+return{U,MAX_POINTS,reduced,animated,tierOk,points,rng,reg,active,clear,quiet,frame,weatherData,weather,liquid,streaks,band,bubbles,footprints,vines,shafts,SWAY,lightningPlan,lightning,settle}})();

@@ -34,6 +34,8 @@ export async function renderView(page, { map, view, tier, seed = 777, png = true
       // the title showreel adds its own actors (bots, runners) that clearEnts does not own; which segment is playing depends on load
       // timing, so stop it first or the numbers and pictures change with how long the page took to boot
       try { Title.end(); } catch (e) {}
+      // Title.end() enters the lobby, whose backdrop rebuilds the world 600 ms later on Medium and up (js/10g-backdrop.js): the view must keep the world built below, so the harness takes the scene over like a match does
+      try { Backdrop.leave(); } catch (e) {}
       try { clearEnts(); } catch (e) {}
       if (pre) (0, eval)(pre);
       buildWorld(key, seed, lv ? { waves: true, level: lv } : {});
