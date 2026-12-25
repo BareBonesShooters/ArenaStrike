@@ -89,7 +89,7 @@ place(3,(x,z)=>pool(x,z,rr(2.4,3.2),true),10);
 c.anim((dt,t)=>{for(const b of bubs){const u=(t*.45+b.ph)%1,s=1+u*2.2;b.m.scale.set(s,s,1);b.m.material.opacity=.6*(1-u)}});
 place(c.pc(7),(x,z)=>pool(x,z,rr(2,3.4),false),8);
 // signature (MapFx, looks only): slime liquid over every pool and bubbles rising out of it; when there is no liquid the static pools stay
-if(c.fx){const L=c.fx.liquid(c.grp,pl,{name:"liquid",deep:0x2a4a12,shallow:0x9dff3a,foam:0xd8ff9a,speed:.6,y:.1,amp:.03,seed:606,seg:12});
+if(c.fx){const L=c.fx.liquid(c.grp,pl,{name:"liquid",deep:0x2a4a12,shallow:0x9dff3a,foam:0xd8ff9a,speed:.6,y:.1,amp:.03,seed:606,seg:12,sheen:.8});
 c.fx.bubbles(c.grp,pl,{name:"bubbles",count:5,seed:607});
 if(!L)for(const f of late)f()}else for(const f of late)f();
 place(c.pc(10),(x,z)=>barrel(x,z,rng()<.3),6);

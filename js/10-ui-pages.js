@@ -116,7 +116,7 @@ $("pm").innerHTML=Object.entries(PM_MODES).map(([k,m])=>`<button class="b${S.mp.
 const pm=PM_MODES[S.mp.mode];$("perk").innerHTML=`<b>${esc(pm.perk)}</b> ${esc(pm.pd)}<br><small>${esc(pm.d)}</small>`;
 $("sg-pb").innerHTML=seg("pbots",[[0,"0"],[3,"3"],[5,"5"],[7,"7"],[9,"9"]],S.mp.bots);
 $("sg-pd").innerHTML=seg("pdiff",[["easy","Easy"],["medium","Medium"],["hard","Hard"]],S.mp.diff);
-hide("hostbtn",!PMS(sel));$("gotxt").textContent=sel==="party"?"Play party with bots":sel==="duel1"?"Play 1v1 vs bot":sel==="coop"?"Needs friends: host a server":sel==="tut"?"Start tutorial":sel==="parkour"?"Start course":"Play";$("go").disabled=sel==="coop";$("go").classList.toggle("long",$("gotxt").textContent.length>12);
+hide("hostbtn",!PMS(sel));$("gotxt").textContent=sel==="party"?"Play party with bots":sel==="duel1"?"Play 1v1 vs bot":sel==="coop"?"Host to play":sel==="tut"?"Start tutorial":sel==="parkour"?"Start course":"Play";$("go").disabled=sel==="coop";$("go").classList.toggle("long",$("gotxt").textContent.length>12);
 {const one=sel!=="party",row=(id,off)=>{const x=$(id);x.classList.toggle("hid",off);if(x.previousElementSibling)x.previousElementSibling.classList.toggle("hid",off)};row("pm",one);row("sg-pb",sel!=="party");row("sg-pd",sel==="coop")}
 $("ml").textContent=msg!=null?msg:Net.err||roomLine();
 mcHead();lobbyTiles();lobbyCards();
@@ -571,7 +571,7 @@ const e=eq(),C=LKC.find(x=>x[0]===LK.cat)||LKC[0],L=C[2].filter(x=>!LK.own||owns
 const cur=lkEq(C[0],e),isEq=it=>C[0]==="m"?e.e.includes(it.id):C[0]==="u"?(it.id===S.mh||it.id===S.mm):cur===it.id;
 let pv=LK.sel&&C[2].some(x=>x.id===LK.sel)?I(LK.sel):(cur&&I(cur))||C[2].find(owns)||C[2][0];
 // emote slots (keys 3 to 7) sit beside the slot picker
-const emo=`<div class="pg-emo" role="group" aria-label="Emote slots, keys 3 to 7"><span class="cap pg-emol">${gly("shuf",16)}Emote slots</span><div class="slots5">`+[0,1,2,3,4].map(i=>{const it=e.e[i]&&I(e.e[i]);return`<button class="slot${LD.slot===i&&C[0]==="m"?" on":""}" data-a="slot" data-v="${i}" aria-label="Emote slot ${i+1}${it?": "+esc(it.n):", empty"}">${it?gly(it.e):ico("close",18)}<small>Key ${i+3}</small></button>`}).join("")+`</div></div>`;
+const emo=`<div class="pg-emo" role="group" aria-label="Emote slots, keys 3 to 7"><span class="cap pg-emol">${gly("shuf",16)}Emote slots</span><div class="slots5">`+[0,1,2,3,4].map(i=>{const it=e.e[i]&&I(e.e[i]);return`<button class="slot${LD.slot===i&&C[0]==="m"?" on":""}" data-a="slot" data-v="${i}" aria-label="Emote slot ${i+1}${it?": "+esc(it.n):", empty"}">${it?gly(it.e):ico("close",18)}<small>${kw("Key "+(i+3),"Slot "+(i+1))}</small></button>`}).join("")+`</div></div>`;
 // slot picker, a segmented row (Glide slides its thumb)
 let h=`<div class="lk pg-lk v6"><div class="pg-top"><div class="seg pg-seg" role="tablist" aria-label="Loadout slot">${[0,1,2,3,4].map(i=>`<button class="b${i===S.cur?" on":""}" role="tab" aria-selected="${i===S.cur}" data-a="ld" data-v="${i}" aria-label="Loadout ${i+1}"><span class="pg-w">Loadout </span>${i+1}</button>`).join("")}</div>${emo}</div>`;
 // preview panel
@@ -728,8 +728,8 @@ if(tab==="season"){const xp=S.sq.list.reduce((a,q)=>a+(q.p>=q.need?0:q.xp),0),pc
 return tabs+`<div class="row qi"><div class="l"><b>Season ${SEASON_ID} quests</b><small>Long-term goals that never reset and carry across the whole season. Slow and steady, with the biggest XP and coin payouts in the game.</small><div class="qb qseas" role="progressbar" aria-label="Season quests done" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pc)}"><i style="--p:${(pc/100).toFixed(3)}"></i></div></div><span class="pill gold">${ico("n-bolt")}${xp.toLocaleString()} XP left</span></div>
 ${qGrid(S.sq.list.map((q,i)=>lqCard(q,i,"#f0abfc","")),"No season quests right now","Check back soon.")}`}
 const b=questFill().map((q,i)=>({q,i})).sort((a,c)=>a.q.t-c.q.t||a.i-c.i),xp=b.reduce((a,o)=>a+o.q.xp,0);
-return tabs+`<div class="row qi"><div class="l"><b>${b.length} daily quests</b><small>New quests every day in ${qLeft()}. Quests you have started stay, the untouched ones rotate out. Quest XP is a bonus on top of what matches pay.</small></div><span class="pill gold">${ico("n-bolt")}${xp} XP left</span></div>
-<div class="row qi"><div class="l"><b>${S.qsw|0} of ${QSW} free switches left today</b><small>Switch swaps a quest for a new one of the same difficulty. Skip pays coins to finish a quest right now and collect its XP.</small></div><span class="pill">${ico("coin")}${(S.coins|0).toLocaleString()}</span></div>
+return tabs+`<div class="row qi"><div class="l"><b>${b.length} daily quests</b><small>New in ${qLeft()}. Started quests stay. Quest XP is extra to match pay.</small></div><span class="pill gold">${ico("n-bolt")}${xp} XP left</span></div>
+<div class="row qi"><div class="l"><b>${S.qsw|0} of ${QSW} free switches left today</b><small>Switch: new quest, same difficulty. Skip: pay coins to finish it.</small></div><span class="pill">${ico("coin")}${(S.coins|0).toLocaleString()}</span></div>
 ${b.length&&b.every(o=>o.q.p>0)?`<div class="qnote">${pgState("empty",{title:"All started",msg:"Every quest on today's board is in progress. Finish one to collect its XP."})}</div>`:""}${qGrid(b.map((o,n)=>qCard(o.q,o.i,n,false)),"No daily quests right now","New quests arrive in "+qLeft()+".")}
 <p class="pg-fine">Do the task anywhere in the game and the XP goes straight to your Battle Pass (tier ${bpTier()} of ${BP_TIERS}). Harder quests are rarer and pay much more. You can also check them any time from the pause screen.</p>`}
 // the quest list on the pause screen
@@ -923,7 +923,7 @@ const sSlug=h=>"sg-"+String(h).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(
 const sGrp=(h,rows)=>`<section class="sgrp pg-sec" id="${sSlug(h)}" tabindex="-1" aria-labelledby="${sSlug(h)}-h"><h3 class="cap pg-h" id="${sSlug(h)}-h">${ico(SGI[h]||"n-gear",16)}${h}</h3>${rows.join("")}</section>`;
 function settingsHTML(head){const o=S.opt||{},sel=(i,lab,opts,cur)=>`<select data-i="${i}" aria-label="${lab}">${opts.map(([v,t])=>`<option value="${v}"${String(cur)===String(v)?" selected":""}>${t}</option>`).join("")}</select>`,rng=(i,lab,mn,mx,st,v)=>`<input type="range" min="${mn}" max="${mx}" step="${st}" value="${v}" data-i="${i}" aria-label="${lab}">`,bob=S.bob==null?1:S.bob;
 const G=[
-["Aim",[sRow("Mouse sensitivity",rng("sens","Mouse sensitivity",.3,2.5,.05,S.sens),["sens",S.sens.toFixed(2)]),sRow("Scoped sensitivity",rng("ssens","Scoped sensitivity",.4,1.6,.05,S.ssens),["ssens",S.ssens.toFixed(2)]),sRow("Field of view",rng("fov","Field of view",60,100,1,S.fov||75),["fov",Math.round(S.fov||75)+"°"]),sRow("Aim down sights",sel("scope","Aim down sights mode",[["toggle","Toggle (click on / off)"],["hold","Hold (must hold right-click)"]],o.scopeToggle!==false?"toggle":"hold"))]],
+["Aim",[sRow("Mouse sensitivity",rng("sens","Mouse sensitivity",.3,2.5,.05,S.sens),["sens",S.sens.toFixed(2)]),sRow("Scoped sensitivity",rng("ssens","Scoped sensitivity",.4,1.6,.05,S.ssens),["ssens",S.ssens.toFixed(2)]),sRow("Field of view",rng("fov","Field of view",60,100,1,S.fov||75),["fov",Math.round(S.fov||75)+"°"]),sRow("Aim down sights",sel("scope","Aim down sights mode",[["toggle",kw("Toggle (click on / off)","Toggle (tap AIM on / off)")],["hold",kw("Hold (must hold right-click)","Hold (keep AIM pressed)")]],o.scopeToggle!==false?"toggle":"hold"))]],
 ["Sound",[sRow("Volume",rng("vol","Volume",0,1,.05,S.vol),["vol",Math.round(S.vol*100)+"%"]),sRow("Music",rng("mvol","Music volume",0,1,.05,S.mvol),["mvol",Math.round(S.mvol*100)+"%"])]],
 ["Performance",[gfxSel(),sRow("Frame rate limit",sel("fps","Frame rate limit",[["","Default (60 on phones, no limit on computers)"],["none","No limit"],["60","60 fps"],["30","30 fps (cooler, longer battery)"]],PerfPolicy.fpsOption(o))),sRow("Battery saver",sel("bsave","Battery saver",[["auto","Auto (30 fps when the battery is low)"],["on","Always on (30 fps)"],["off","Off"]],o.bsave==="on"||o.bsave==="off"?o.bsave:"auto"))]],
 ["Comfort",[sRow("Comfort mode",sel("comfort","Comfort mode",[["0","Off"],["1","On (no camera shake, head bob, FOV kick or screen flashes)"]],S.comfort?"1":"0")),sRow("Head bob",rng("bob","Head bob strength",0,1.5,.05,bob),["bob",Math.round(bob*100)+"%"])]],
@@ -946,8 +946,8 @@ const TCH=document.body.classList.contains("touch")?[["Move","Left thumb: drag a
 if(TCH)K2.splice(0,K2.length,...TCH);
 return`<div class="sec pg-sec"><h3 class="cap pg-h">${ico("n-play",16)}Watch how it works</h3>${Cine.clips([["move","Move and sprint"],["aim","Aim and shoot"],["jump","Jump and double jump"],["slide","Slide"],["reload","Reload"],["knife","Throw a knife"]])}</div>
 <div class="sec pg-sec"><h3 class="cap pg-h">${ico("n-code",16)}Controls</h3><div class="keys pg-keys">${K2.map(k=>`<div><span>${k[0]}</span><kbd>${k[1]}</kbd></div>`).join("")}</div></div>
-<div class="sec pg-sec"><h3 class="cap pg-h">${ico("n-target",16)}Aiming</h3><p class="sm pg-note">Click the game to lock your mouse. The crosshair always stays in the centre and the view moves under it. If your browser blocks mouse lock, the mouse still turns the view, Q and E turn too, and the cursor appears when you reach a window edge so you know to bring it back. Right-click aims down sights. In Settings you can choose toggle (click on / off) or hold (keep right-click held to stay aimed). The crosshair turns red when it is over an enemy.</p></div>
-<div class="sec pg-sec"><h3 class="cap pg-h">${ico("n-run",16)}Movement</h3><p class="sm pg-note">Run into a ledge while jumping and you climb up smoothly. Hold Space for a higher jump, tap it for a short hop, and press Space again in the air for a double jump. Stairs and low steps need no jump.</p></div>
+<div class="sec pg-sec"><h3 class="cap pg-h">${ico("n-target",16)}Aiming</h3><p class="sm pg-note">${kw("Click the game to lock your mouse. The crosshair always stays in the centre and the view moves under it. If your browser blocks mouse lock, the mouse still turns the view, Q and E turn too, and the cursor appears when you reach a window edge so you know to bring it back. Right-click aims down sights. In Settings you can choose toggle (click on / off) or hold (keep right-click held to stay aimed). The crosshair turns red when it is over an enemy.","Drag on the right side of the screen to look around. The crosshair always stays in the centre and the view moves under it. Tap AIM to aim down sights. The crosshair turns red when it is over an enemy.")}</p></div>
+<div class="sec pg-sec"><h3 class="cap pg-h">${ico("n-run",16)}Movement</h3><p class="sm pg-note">Run into a ledge while jumping and you climb up smoothly. ${kw("Hold Space","Hold JUMP")} for a higher jump, tap it for a short hop, and ${kw("press Space","tap JUMP")} again in the air for a double jump. Stairs and low steps need no jump.</p></div>
 ${window.ConnCheck?ConnCheck.section():""}
 ${settingsHTML(1)}
 <div class="row pg-row pg-cta"><div class="l pg-l"><b>New here?</b><small>A short guided match against an easy bot.</small></div><button class="b p" data-a="tut">Start tutorial</button></div>`}
@@ -1052,7 +1052,7 @@ function reward(o){
 if(el)close();o=o||{};const r=clamp(o.r|0,0,5),col=RC[r],it=o.item,life=[1.8,2.2,2.8,3.4,4.2,5][r];
 const d=document.createElement("div");d.id="cine";d.className="cine r"+r;d.style.setProperty("--rc",col);d.setAttribute("role","dialog");d.setAttribute("aria-label",o.title||"Reward");
 const extra=[o.coins?`<span class="cchip">${ico("coin")}+${o.coins} coins</span>`:"",o.xp?`<span class="cchip">${ico("n-bolt")}+${o.xp} XP</span>`:""].join("");
-d.innerHTML=`<canvas aria-hidden="true"></canvas><div class="cflash"></div><div class="cc"><div class="cey">${esc(o.title||"Reward")}</div><div class="cth">${it?thumb(it,{w:320,h:200}):`<div class="th">${gly(o.icon||"coin")}</div>`}</div><div class="cnm">${esc(o.name||(it?it.n:""))}</div><div class="crr">${esc(o.sub||(it?R[it.r]:R[r]))}</div>${extra?`<div class="cchips">${extra}</div>`:""}<small>Click or press Enter to continue</small></div>`;
+d.innerHTML=`<canvas aria-hidden="true"></canvas><div class="cflash"></div><div class="cc"><div class="cey">${esc(o.title||"Reward")}</div><div class="cth">${it?thumb(it,{w:320,h:200}):`<div class="th">${gly(o.icon||"coin")}</div>`}</div><div class="cnm">${esc(o.name||(it?it.n:""))}</div><div class="crr">${esc(o.sub||(it?R[it.r]:R[r]))}</div>${extra?`<div class="cchips">${extra}</div>`:""}<small>${kw("Click or press Enter","Tap")} to continue</small></div>`;
 document.body.appendChild(d);el=d;fin=o.done||null;fillThumbs(d);
 d.addEventListener("click",close);document.addEventListener("keydown",onKey,true);
 if(!calm())stop=burst(d.querySelector("canvas"),r,col,life);
@@ -1078,34 +1078,35 @@ g.fillStyle="#e0e3c8";g.beginPath();g.arc(2,sh-10,9,0,6.283);g.fill();g.fillStyl
 function ground(g,W,H,t,sp){g.fillStyle="#1a1c12";g.fillRect(0,H-34,W,34);g.strokeStyle="#3b3e2a";g.lineWidth=2;for(let i=-1;i<12;i++){const x=((i*34-t*sp)%408+408)%408-20;g.beginPath();g.moveTo(x,H-34);g.lineTo(x-14,H);g.stroke()}}
 function lab(g,W,t1,t2){g.textAlign="left";g.textBaseline="top";g.fillStyle=INK;g.font="700 13px system-ui,sans-serif";g.fillText(t1,12,10);if(t2){g.fillStyle=DIM;g.font="500 11px system-ui,sans-serif";g.fillText(t2,12,28)}}
 const SC={
-move(g,W,H,t){ground(g,W,H,t,90);const ph=t*10,k=Math.floor(t/.9)%4;lab(g,W,"Move","W A S D · Shift to sprint");
+move(g,W,H,t){ground(g,W,H,t,90);const ph=t*10,k=Math.floor(t/.9)%4;lab(g,W,"Move",kw("W A S D · Shift to sprint","Left stick · push all the way to sprint"));
 man(g,W/2+Math.sin(t*1.5)*18,H-34,1.15,{ph,lean:-.12});
-[["W",0],["A",1],["S",2],["D",3]].forEach(([l,i],j)=>{const kx=W-118+(i===0?30:i===1?0:i===2?30:60),ky=H-76+(i===0?0:30);key(g,kx,ky,l,j===k)})},
-aim(g,W,H,t){lab(g,W,"Aim and shoot","Mouse to look · left click to fire");const cyc=t%1.6,tx=W*.62+Math.sin(t*1.3)*70,ty=H*.52+Math.cos(t*1.9)*26;
+if(TOUCH_UI){const sx=W-58,sy=H-48,a=Math.sin(t*1.5);g.strokeStyle="#4a4d36";g.lineWidth=2;g.beginPath();g.arc(sx,sy,28,0,6.283);g.stroke();g.fillStyle=ACC;g.beginPath();g.arc(sx+a*9,sy-13,11,0,6.283);g.fill()}
+else[["W",0],["A",1],["S",2],["D",3]].forEach(([l,i],j)=>{const kx=W-118+(i===0?30:i===1?0:i===2?30:60),ky=H-76+(i===0?0:30);key(g,kx,ky,l,j===k)})},
+aim(g,W,H,t){lab(g,W,"Aim and shoot",kw("Mouse to look · left click to fire","Drag to look · tap FIRE to shoot"));const cyc=t%1.6,tx=W*.62+Math.sin(t*1.3)*70,ty=H*.52+Math.cos(t*1.9)*26;
 for(let i=3;i>0;i--){g.fillStyle=i%2?"#f8fafc":"#ef4444";g.beginPath();g.arc(tx,ty,i*11,0,6.283);g.fill()}
 const e=1-Math.pow(1-Math.min(1,cyc/.5),3),px=W*.3+(tx-W*.3)*e,py=H*.6+(ty-H*.6)*e;
 g.strokeStyle=cyc>.5?"#fbbf24":ACC;g.lineWidth=2;g.beginPath();g.arc(px,py,13,0,6.283);g.moveTo(px-22,py);g.lineTo(px-7,py);g.moveTo(px+7,py);g.lineTo(px+22,py);g.moveTo(px,py-22);g.lineTo(px,py-7);g.moveTo(px,py+7);g.lineTo(px,py+22);g.stroke();
 if(cyc>.5&&cyc<.9){const u=(cyc-.5)/.4;g.strokeStyle="rgba(255,225,160,"+(1-u)+")";g.lineWidth=3;g.beginPath();g.arc(tx,ty,8+u*34,0,6.283);g.stroke();g.fillStyle="rgba(255,255,255,"+(1-u)+")";g.font="800 14px system-ui";g.textAlign="center";g.fillText("HIT",tx,ty-22-u*16);
 g.fillStyle="rgba(255,220,140,"+(1-u)+")";g.beginPath();g.moveTo(W*.2,H-30);g.lineTo(px,py);g.lineWidth=2;g.strokeStyle="rgba(255,230,170,"+(1-u)*.8+")";g.stroke()}
-g.fillStyle="#2e3020";rr(g,W-52,H-60,34,48,14);g.fill();g.fillStyle=cyc>.5&&cyc<.8?ACC:"#4a4d36";g.fillRect(W-52,H-60,17,22)},
-jump(g,W,H,t){ground(g,W,H,t,40);lab(g,W,"Jump and double jump","Space, then Space again in the air");const c=t%2.4,gy=H-34;let y=0,p=0;
+if(TOUCH_UI)key(g,W-70,H-42,"FIRE",cyc>.5&&cyc<.8,54);else{g.fillStyle="#2e3020";rr(g,W-52,H-60,34,48,14);g.fill();g.fillStyle=cyc>.5&&cyc<.8?ACC:"#4a4d36";g.fillRect(W-52,H-60,17,22)}},
+jump(g,W,H,t){ground(g,W,H,t,40);lab(g,W,"Jump and double jump",kw("Space, then Space again in the air","Tap JUMP, then again in the air"));const c=t%2.4,gy=H-34;let y=0,p=0;
 if(c<.5){y=Math.sin(c/.5*Math.PI)*0;p=0}
 const u=c;if(u<1.6){const a=u<.8?u/.8:1;y=u<.8?Math.sin(a*Math.PI/2)*46:46+Math.sin(Math.min(1,(u-.8)/.8)*Math.PI/2)*26-Math.max(0,(u-1.25))*60}else y=Math.max(0,(1.7-u)*0);
 if(u>=1.6)y=Math.max(0,72-(u-1.6)*180);
-man(g,W/2,gy-y,1.1,{ph:y>1?.6:t*9,lean:-.05});
-if(u>.8&&u<1.2){const k=(u-.8)/.4;g.strokeStyle="rgba(180,230,255,"+(1-k)+")";g.lineWidth=3;g.beginPath();g.ellipse(W/2,gy-46-12,16+k*26,5+k*7,0,0,6.283);g.stroke()}
-const s1=u<.25,s2=u>.8&&u<1.05;key(g,W/2-60,H-30-2,"SPACE",s1||s2,120)},
-slide(g,W,H,t){ground(g,W,H,t,150);lab(g,W,"Slide","Sprint, then Control / Option");const c=t%2.2,sl=c>1&&c<1.7;
+const mx=W*.76;y*=.7;man(g,mx,gy-y,1.1,{ph:y>1?.6:t*9,lean:-.05});
+if(u>.8&&u<1.2){const k=(u-.8)/.4;g.strokeStyle="rgba(180,230,255,"+(1-k)+")";g.lineWidth=3;g.beginPath();g.ellipse(mx,gy-32-12,16+k*26,5+k*7,0,0,6.283);g.stroke()}
+const s1=u<.25,s2=u>.8&&u<1.05;key(g,W/2-60,H-30-2,kw("SPACE","JUMP"),s1||s2,120)},
+slide(g,W,H,t){ground(g,W,H,t,150);lab(g,W,"Slide",kw("Sprint, then Control / Option","Sprint, then tap CROUCH"));const c=t%2.2,sl=c>1&&c<1.7;
 man(g,W/2+(sl?18:0),H-34,1.1,{ph:t*11,lean:sl?-.55:-.1,crouch:sl?1.3:0});
 if(sl){for(let i=0;i<5;i++){g.strokeStyle="rgba(190,230,255,"+(.5-i*.09)+")";g.lineWidth=2;g.beginPath();g.moveTo(W/2-30-i*16,H-30-i*3);g.lineTo(W/2-60-i*16,H-30-i*3);g.stroke()}}
-key(g,W-96,H-52,"SHIFT",c<1,44);key(g,W-48,H-52,"CTRL",sl,44)},
-reload(g,W,H,t){lab(g,W,"Reload","Press R · empty guns reload on their own click");const c=t%2.6,cx=W/2-10,cy=H/2+4;
+if(TOUCH_UI)key(g,W-80,H-52,"CROUCH",sl,68);else{key(g,W-96,H-52,"SHIFT",c<1,44);key(g,W-48,H-52,"CTRL",sl,44)}},
+reload(g,W,H,t){lab(g,W,"Reload",kw("Press R · empty guns reload on their own click","Tap RELOAD · empty guns reload when you fire"));const c=t%2.6,cx=W/2-10,cy=H/2+4;
 g.fillStyle="#4a4d36";rr(g,cx-70,cy-14,120,24,6);g.fill();g.fillStyle="#5b5e44";g.fillRect(cx+40,cy-26,48,12);g.fillStyle="#4a4d36";rr(g,cx-52,cy+8,26,40,5);g.fill();
 const mx=c<.5?0:c<.9?(c-.5)/.4*70:c<1.4?70:c<1.9?70-(c-1.4)/.5*70:0;
 g.fillStyle=ACC;rr(g,cx-8,cy+10+mx,22,38,4);g.fill();g.fillStyle="#1a0c00";for(let i=0;i<4;i++)g.fillRect(cx-4,cy+16+mx+i*8,14,4);
 const n=c<1.9?(c<.5?0:0):Math.min(12,Math.round((c-1.9)/.5*12));g.fillStyle=DIM;g.font="700 22px system-ui";g.textAlign="right";g.fillText(String(c<.5?12:c<1.9?0:n),W-20,H-24);
-key(g,W-60,H-70,"R",c>.4&&c<.7)},
-knife(g,W,H,t){ground(g,W,H,t,0);lab(g,W,"Knife","2 to draw · hold click to charge · release to throw");const c=t%2.4,cx=W*.28;man(g,cx,H-34,1.05,{ph:0,arm:c<1?-c*8:10});
+if(TOUCH_UI)key(g,W-78,H-70,"RELOAD",c>.4&&c<.7,66);else key(g,W-60,H-70,"R",c>.4&&c<.7)},
+knife(g,W,H,t){ground(g,W,H,t,0);lab(g,W,"Knife",kw("2 to draw · hold click to charge · release to throw","Tap KNIFE · hold FIRE to charge · release to throw"));const c=t%2.4,cx=W*.28;man(g,cx,H-34,1.05,{ph:0,arm:c<1?-c*8:10});
 const tx=W*.82;g.fillStyle="#6b4a2a";g.fillRect(tx,H-110,10,76);
 if(c<1){g.fillStyle=ACC;g.fillRect(cx-30,H-20,Math.min(60,c*60),5)}
 if(c>=1&&c<1.8){const u=(c-1)/.8,x=cx+30+(tx-cx-30)*u,y=H-78-Math.sin(u*Math.PI)*18;g.save();g.translate(x,y);g.rotate(u*18);g.fillStyle="#ece8d8";g.beginPath();g.moveTo(-12,-3);g.lineTo(12,0);g.lineTo(-12,3);g.closePath();g.fill();g.restore()}
@@ -1277,7 +1278,7 @@ Gyro.enable().then(ok=>{if(ok){S.opt.gyro=v;sv();toast(v==="ads"?"Gyro aiming wh
 cb(t){if(!S.opt||typeof S.opt!=="object")S.opt={};S.opt.cb=t.value;sv();CBlind.apply();toast(t.value?"Colour-blind mode: "+CBlind.list.find(x=>x[0]===t.value)[1]:"Colour-blind mode off")},
 assist(t){if(!S.opt||typeof S.opt!=="object")S.opt={};S.opt.assist=t.value!=="off";sv();toast(S.opt.assist?"Touch aim assist on":"Touch aim assist off")},
 autofire(t){if(!S.opt||typeof S.opt!=="object")S.opt={};S.opt.autoFire=t.value==="on";sv();toast(S.opt.autoFire?"Auto-fire on (touch)":"Auto-fire off")},
-scope(t){if(!S.opt||typeof S.opt!=="object")S.opt={};S.opt.scopeToggle=t.value!=="hold";sv();toast(S.opt.scopeToggle?"ADS: toggle (click to aim)":"ADS: hold right-click");syncSliders()}};
+scope(t){if(!S.opt||typeof S.opt!=="object")S.opt={};S.opt.scopeToggle=t.value!=="hold";sv();toast(S.opt.scopeToggle?kw("ADS: toggle (click to aim)","ADS: tap AIM to toggle"):kw("ADS: hold right-click","ADS: hold AIM"));syncSliders()}};
 const gfxSel=()=>{const v=S.auto?"auto":String(S.gfx);return sRow("Graphics",`<select data-i="gfx" aria-label="Graphics quality">${[["auto",S.auto?"Auto ("+QL[S.gfx].n+")":"Auto"],...QL.map((q,i)=>[String(i),q.n])].map(o=>`<option value="${o[0]}"${o[0]===v?" selected":""}>${o[1]}</option>`).join("")}</select>`)};
 // the orange fill on a slider is a CSS variable the script keeps in step with its value
 function paintRange(i){i.style.setProperty("--p",((i.value-i.min)/(i.max-i.min)*100).toFixed(1)+"%")}

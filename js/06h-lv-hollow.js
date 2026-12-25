@@ -3,7 +3,7 @@
 // Monsters are rotting zombies that sometimes climb back out of the ground. Boss: Gravemaw, who raises hands from the earth.
 LV.reg({
 id:"hollow",deck:"wood",deckPal:[0x4a3e34,0x5e5044,0x2a221c],n:"Haunted Hollow",tag:"The dead don't stay buried",mod:"blackout",pack:0,
-theme:{sky:[0x1a1030,0x5a2d58,0xe08a4a],cloud:.5,cc:[.9,.7,.75],stars:.5,sun:{c:0xff9a5a,i:.65,d:[.8,.22,.45]},hemi:[0xb58ac8,0x2a3020,.7],fog:[0x4a3550,22,120],
+theme:{grade:{aces:1},sky:[0x1a1030,0x5a2d58,0xe08a4a],cloud:.5,cc:[.9,.7,.75],stars:.5,sun:{c:0xff9a5a,i:.65,d:[.8,.22,.45]},hemi:[0xb58ac8,0x2a3020,.7],fog:[0x4a3550,22,120],
 gr:{base:"#3e4a32",v:["#36412b","#465238","#2f3a27","#4b4a34"],path:"#5a4c3a",edge:"#3a3026",plaza:"#5e5648"},roads:false,
 wall:0x4a4038,trim:0x3a2e26,house:[0x6a4a32,0x5a3e2a,0x7a5838],roof:[0x2a2228,0x3a2a2a],leaf:[0x2a2a22],trunk:0x2e2620,mount:[0x2a2238,0x3a2a44],rock:0x4a4a3c,win:0xffb04a,lamp:0xffa040,night:.5,
 motes:[0xb6ff7a,.16,.85,7,.12],mist:[3.6,.2,.4,[.82,.92,1.3]],fxMotes:true},

@@ -64,7 +64,7 @@ if(mod==="goldrush")ov("radial-gradient(ellipse at center,rgba(0,0,0,0) 50%,rgba
 if(mod==="frenzy")ov("radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(200,0,40,.25) 100%)");
 surgeT=2;return out}
 let ovEl=null;
-function ov(bg,cls){clearOv();ovEl=document.createElement("div");ovEl.className="lvov"+(cls?" "+cls:"");ovEl.style.cssText="position:fixed;inset:0;z-index:7;pointer-events:none;background:"+bg;document.body.appendChild(ovEl)}
+function ov(bg,cls){clearOv();ovEl=document.createElement("div");ovEl.className="lvov"+(cls?" "+cls:"");ovEl.style.cssText="position:fixed;inset:0;z-index:3;pointer-events:none;background:"+bg;document.body.appendChild(ovEl)}
 function clearOv(){if(ovEl){ovEl.remove();ovEl=null}}
 function endWave(){mod="";clearOv();noEyes();try{Light.blackout(0)}catch(e){}}
 // the match ended or the map is being rebuilt: drop the modifier, its overlay and its lighting at once

@@ -82,7 +82,7 @@ frost:{n:"Frostbite",sky:[0x6b93c4,0xb4cfe8,0xeef5fb],cloud:.6,cc:[1,1,1],stars:
 gr:{base:"#e9f1f7",v:["#dce8f2","#f3f8fb","#cfe0ee","#e2edf5"],path:"#b7c6d3",edge:"#97a9b9",plaza:"#cfdbe6"},wall:0xb9c8d6,trim:0x6f8294,
 house:[0xcfdce8,0xe8d9c8,0xb7c9d9,0xd9c3bd],roof:[0x4b5d72,0x7b8fa6,0x9a4b4b,0x35506a],leaf:[0x2d5e4a,0x3a7058,0x24503f],trunk:0x5a4030,pine:.92,
 mount:[0xa9bdd0,0xc4d3e2],snow:1,win:0xffe6a8,lamp:0xcfe8ff,night:0,flower:[0x9ac8ff,0xffffff,0xc8e0ff,0xffc0d0]},
-neon:{n:"Neon Night",sky:[0x03010d,0x1a0a3a,0x5a1a80],cloud:0,cc:[1,1,1],stars:1,sun:{c:0xff4fd8,i:.5,d:[-.45,.4,-.8]},hemi:[0x6a5ad0,0x1a1030,.95],fog:[0x1a0a3a,30,150],
+neon:{n:"Neon Night",grade:{aces:1},sky:[0x03010d,0x1a0a3a,0x5a1a80],cloud:0,cc:[1,1,1],stars:1,sun:{c:0xff4fd8,i:.5,d:[-.45,.4,-.8]},hemi:[0x6a5ad0,0x1a1030,.95],fog:[0x1a0a3a,30,150],
 gr:{base:"#0d1020",v:["#12162c","#0a0c1a","#161a34"],path:"#1a1f3c",edge:"#00f0ff",plaza:"#141a38"},wall:0x2a2f5a,trim:0x00f0ff,
 house:[0x2a3162,0x3a2a6a,0x1f3a6a,0x4a2a5a],roof:[0x151a3a,0x2a1a4a,0x102a4a],leaf:[0x10c8a0,0x2a8aff,0xb040ff],trunk:0x2a2f5a,pine:0,crystal:1,
 mount:[0x20104a,0x2a1060],snow:0,win:0xff6ad8,lamp:0x00f0ff,night:1,flower:[0x00f0ff,0xff2fd0,0x7cff4f,0xffe14a]},
@@ -98,7 +98,7 @@ toxic:{n:"Toxic Dusk",sky:[0x050f0a,0x143a22,0x4a8a30],cloud:.3,cc:[.7,1,.6],sta
 gr:{base:"#13251a",v:["#18301f","#0f1d15","#1d3824"],path:"#1f3a2a",edge:"#7cff4f",plaza:"#18301f"},wall:0x2a4a38,trim:0x7cff4f,
 house:[0x2a4a3a,0x2a3a4a,0x3a4a2a,0x1f4a42],roof:[0x15281d,0x1a2a3a,0x22301a],leaf:[0x7cff4f,0x3aff9a,0xc8ff3a],trunk:0x2a3a30,pine:0,crystal:1,
 mount:[0x18301f,0x1f4028],snow:0,win:0xb8ff4f,lamp:0x7cff4f,night:1,flower:[0x7cff4f,0xffe14a,0x3affd0,0xff6ad8]},
-ruin:{n:"Ruined Hall",sky:[0x0a0b10,0x14161c,0x1b1d24],cloud:0,cc:[1,1,1],stars:0,sun:{c:0x9fb4d0,i:.3,d:[.2,.9,.1]},hemi:[0x8a94a8,0x3a3d45,.7],fog:[0x14161c,10,60],
+ruin:{n:"Ruined Hall",grade:{aces:1},sky:[0x0a0b10,0x14161c,0x1b1d24],cloud:0,cc:[1,1,1],stars:0,sun:{c:0x9fb4d0,i:.3,d:[.2,.9,.1]},hemi:[0x8a94a8,0x3a3d45,.7],fog:[0x14161c,10,60],
 gr:{base:"#3d4048",v:["#33363d","#454952"],path:"#2c2e35",edge:"#222",plaza:"#3a3d45"},wall:0x5a606c,trim:0x3a3d46,
 house:[0x6b7280],roof:[0x4b5563],leaf:[0x4b5563],trunk:0x4b5563,pine:0,mount:[0x20222a],snow:0,win:0x60a5fa,lamp:0xffc477,night:1,flower:[0x7c6f64]}};
 const OUTDOOR=["meadow","sunset","frost","neon","desert","autumn","toxic"];
@@ -158,19 +158,72 @@ const t=new T.CanvasTexture(c);t.anisotropy=Math.min(SOFT?1:8,rd.capabilities.ge
 // the GPU keeps its own copy, so the canvas backing store (up to 9 MB) can go as soon as the upload is done
 t.onUpdate=()=>{t.onUpdate=null;c.width=c.height=1};return t}
 
-// tiled blade detail multiplied over the ground texture so the lawn stays sharp near the camera
-let GDET=null;
-function grassDetail(){if(GDET)return GDET;
-const n=256,c=document.createElement("canvas");c.width=c.height=n;const g=c.getContext("2d"),r=mkRng(7);
-g.fillStyle="#808080";g.fillRect(0,0,n,n);g.lineCap="round";
-for(let i=0;i<4200;i++){const x=r()*n,y=r()*n,l=4+r()*8,a=(r()-.5)*.7;g.strokeStyle=r()<.5?"rgba(255,255,255,.2)":"rgba(0,0,0,.24)";g.lineWidth=.8+r()*.9;
-for(const ox of[-n,0,n])for(const oy of[-n,0,n]){const px=x+ox,py=y+oy;if(px<-14||px>n+14||py<-14||py>n+14)continue;g.beginPath();g.moveTo(px,py);g.lineTo(px+Math.sin(a)*l,py-Math.cos(a)*l);g.stroke()}}
-GDET=new T.CanvasTexture(c);GDET.colorSpace=T.NoColorSpace;/* a multiplier around grey, not a colour */GDET.wrapS=GDET.wrapT=T.RepeatWrapping;GDET.anisotropy=Math.min(8,rd.capabilities.getMaxAnisotropy());return GDET}
+// <ground-detail>
+// Fine detail over the painted ground (Medium and up): one tileable height field per kind of ground. It drives a brightness multiplier and,
+// on High and Ultra, a normal map. Everything comes from an integer hash, never from an rng stream, so building a world takes nothing from the seeded generators.
+const GKIND={desert:"sand",lv_dunes:"sand",frost:"snow",lv_frost:"snow",ruin:"stone",lv_spire:"stone",lv_forge:"basalt",lv_corrupt:"basalt",neon:null};
+const groundKind=key=>key in GKIND?GKIND[key]:"soil"; // the neon grid stays clean
+const GSIZE=256,GTILE=6; // texels and metres per tile
+function gHash(x,y,s){let h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(s,1442695041)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+const gWrap=(n,p)=>((n%p)+p)%p;
+// value noise on a p x p lattice that repeats every tile, -1..1
+function gNoise(u,v,p,s){const x=u*p,y=v*p,i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,a=fx*fx*(3-2*fx),b=fy*fy*(3-2*fy),i0=gWrap(i,p),i1=gWrap(i+1,p),j0=gWrap(j,p),j1=gWrap(j+1,p),
+A=gHash(i0,j0,s),B=gHash(i1,j0,s),C=gHash(i0,j1,s),D=gHash(i1,j1,s);return(A+(B-A)*a+(C-A+(A-B-C+D)*a)*b)*2-1}
+// one random point per lattice cell: the gap between the nearest two distances is 0 on the borders between stones
+function gCells(u,v,p,s){const x=u*p,y=v*p,i=Math.floor(x),j=Math.floor(y);let a=9,b=9,id=0;
+for(let q=-1;q<2;q++)for(let r=-1;r<2;r++){const mx=gWrap(i+r,p),my=gWrap(j+q,p),d=Math.hypot(i+r+gHash(mx,my,s)-x,j+q+gHash(mx,my,s+1)-y);if(d<a){b=a;a=d;id=gHash(mx,my,s+2)}else if(d<b)b=d}
+return{edge:b-a,id}}
+// height at (u, v) in tiles
+function groundHeight(kind,u,v){
+if(kind==="sand"){ // wind ripples that bend and fade in patches, with grain
+const w=gNoise(u,v,4,1)*.9+gNoise(u,v,9,2)*.35,r=Math.sin(6.283185307179586*(2*u+8*v)+w*3);
+return r*.6*(.3+.7*(gNoise(u,v,3,3)*.5+.5))+gNoise(u,v,64,4)*.14+gNoise(u,v,128,5)*.1}
+if(kind==="snow")return gNoise(u,v,6,11)*.45+gNoise(u,v,13,12)*.3+gNoise(u,v,32,13)*.1+gNoise(u,v,128,14)*.08; // soft drifts and grain
+if(kind==="stone"){const q=gNoise(u,v,48,24),f=gNoise(u,v,64,25); // speckle: small pits and pale chips
+return gNoise(u,v,8,21)*.22+gNoise(u,v,32,22)*.22+gNoise(u,v,96,23)*.25-Math.max(0,q-.4)*1.3+Math.max(0,f-.5)*.9}
+if(kind==="basalt"){const c=gCells(u+gNoise(u,v,16,34)*.012,v+gNoise(u,v,16,35)*.012,9,31); // cracked plates, each a slightly different shade
+return Math.min(c.edge,.14)*4+(c.id-.5)*.35+gNoise(u,v,48,33)*.2+gNoise(u,v,128,36)*.14}
+return gNoise(u,v,7,41)*.3+gNoise(u,v,17,42)*.32+gNoise(u,v,40,43)*.28+gNoise(u,v,96,44)*.22} // soil and turf: clumps and crumbs
+const GSLOPE={sand:.7,snow:.5,stone:.45,basalt:.65,soil:.38},GDET={};
+function groundDetail(kind){if(GDET[kind])return GDET[kind];
+const n=GSIZE,h=new Float32Array(n*n);let sum=0,sq=0;
+for(let j=0;j<n;j++)for(let i=0;i<n;i++){const t=groundHeight(kind,i/n,j/n);h[j*n+i]=t;sum+=t}
+const mean=sum/h.length;for(let i=0;i<h.length;i++){h[i]-=mean;sq+=h[i]*h[i]}
+const inv=1/Math.sqrt(sq/h.length);for(let i=0;i<h.length;i++)h[i]*=inv; // mean 0, spread 1 for every kind
+const col=new Uint8Array(n*n*4),nrm=new Uint8Array(n*n*4),S0=GSLOPE[kind];
+for(let j=0;j<n;j++)for(let i=0;i<n;i++){const o=(j*n+i)*4,g=Math.max(0,Math.min(255,Math.round(128+h[j*n+i]*48)));col[o]=col[o+1]=col[o+2]=g;col[o+3]=255;
+const dx=(h[j*n+(i+1)%n]-h[j*n+(i+n-1)%n])*.5*S0,dy=(h[((j+1)%n)*n+i]-h[((j+n-1)%n)*n+i])*.5*S0,l=Math.hypot(dx,dy,1);
+nrm[o]=Math.round(127.5-dx/l*127.5);nrm[o+1]=Math.round(127.5-dy/l*127.5);nrm[o+2]=Math.round(127.5+127.5/l);nrm[o+3]=255}
+const tex=data=>{const t=new T.DataTexture(data,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;
+t.colorSpace=T.NoColorSpace;/* data, not colour */t.anisotropy=Math.min(SOFT?1:8,rd.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t};
+return GDET[kind]={map:tex(col),normalMap:tex(nrm)}} // cached for the session, so a kind is generated once
+// frees the GPU copies when a world goes (three uploads a texture again when it is next drawn), so visiting more kinds of ground does not pile them up
+function groundRelease(){for(const d of Object.values(GDET)){d.map.dispose();d.normalMap.dispose()}}
+// hooks the detail into the ground material (after fogFx, which it chains); groundLook() then switches it with the quality level, also mid-match
+const GSTRENGTH={sand:.2,snow:.17,stone:.28,basalt:.4,soil:.28};
+function groundFx(mat,kind,size){
+if(!kind)return;
+const u={gdT:{value:null},gdR:{value:size/GTILE},gdK:{value:GSTRENGTH[kind]}};
+mat.userData.gd={kind,u};
+const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey;
+mat.onBeforeCompile=(sh,r)=>{prev.call(mat,sh,r);
+Object.assign(sh.uniforms,u); // in every variant: three keeps the last compile's uniforms when it goes back to an earlier program
+if(mat.userData.gdOn)sh.fragmentShader=sh.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
+diffuseColor.rgb*=1.+(texture2D(gdT,vMapUv*gdR).r+.7*texture2D(gdT,vMapUv*gdR*.277+vec2(.37,.61)).r-.853)*gdK;`).replace("void main","uniform sampler2D gdT;uniform float gdR,gdK;\nvoid main")};
+mat.customProgramCacheKey=()=>key.call(mat)+(mat.userData.gdOn?"gd":"")}
+function groundLook(){
+const m=WORLD.ground;if(!m||!m.userData.gd)return;
+const d=m.userData.gd,on=S.gfx<=2,det=on?groundDetail(d.kind):null,nm=det&&S.gfx<=1?det.normalMap:null;
+d.u.gdT.value=det?det.map:null;
+if(nm){nm.repeat.set(d.u.gdR.value,d.u.gdR.value);m.normalScale.set(.4,.4)}
+if(!!m.userData.gdOn!==on||m.normalMap!==nm){m.userData.gdOn=on;m.normalMap=nm;m.needsUpdate=true}}
+// </ground-detail>
 
 // ---------- world: build ----------
 function disposeWorld(){
+groundRelease();
 const grp=WORLD.group;if(grp){sc.remove(grp);grp.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.dispose();m.dispose()})}})}
-if(typeof MapFx!=="undefined")MapFx.clear();WORLD.group=null;WORLD.lights=[];WORLD.dust=null;WORLD.dv=null;WORLD.flames=null;WORLD.zone=null;WORLD.course=null;WORLD.lvAnim=null;WORLD.halos=null;WORLD.spawns=[];WORLD.ceil=0;boxes=[]}
+if(typeof MapFx!=="undefined")MapFx.clear();WORLD.group=null;WORLD.ground=null;WORLD.lights=[];WORLD.dust=null;WORLD.dv=null;WORLD.flames=null;WORLD.zone=null;WORLD.course=null;WORLD.lvAnim=null;WORLD.halos=null;WORLD.spawns=[];WORLD.ceil=0;boxes=[]}
 
 // Low and Potato have no shadow map, so the shadows every wall, house and crate would cast are painted into the ground texture instead, along the same sun direction the real ones use.
 // Drawn once per match into a small canvas (solid, so overlaps never double up) and then softened and laid over the ground at a fixed strength.
@@ -260,11 +313,13 @@ if(key==="neon")sun.position.set(-40,70,-50);
 sun.target.position.set(0,0,0);Sky.set(th);Light.world(th);
 // ground
 const gt=paintGround(key,th,crng),gmat=new T.MeshLambertMaterial({map:gt});
-const fxOn=LOD.cloud>0;if(fxOn)fogFx(gmat,LOD.tex>=1024&&!ruin&&key!=="neon"?"gd":"g");
+const fxOn=LOD.cloud>0;if(fxOn)fogFx(gmat,"g");
+groundFx(gmat,groundKind(key),opt.custom?240:H*2);
 // the roads are in the ground texture: sample them so houses, lamps and cars can line up with them instead of landing at random
 RDP=[];GROADS.forEach((r,ri)=>{const f=v=>v*2*H-H;for(let i=0;i<=60;i++){const t=i/60,u=1-t,X=f(u*u*r[0]+2*u*t*r[2]+t*t*r[4]),Z=f(u*u*r[1]+2*u*t*r[3]+t*t*r[5]),dx=2*u*(r[2]-r[0])+2*t*(r[4]-r[2]),dz=2*u*(r[3]-r[1])+2*t*(r[5]-r[3]),dl=Math.hypot(dx,dz)||1;
 if(Math.hypot(X,Z)>12&&Math.abs(X)<H-3&&Math.abs(Z)<H-3)RDP.push({x:X,z:Z,tx:dx/dl,tz:dz/dl,ri})}});
 const gm=new T.Mesh(new T.PlaneGeometry(opt.custom?240:H*2,opt.custom?240:H*2),gmat);gm.rotation.x=-PI/2;gm.receiveShadow=true;grp.add(gm);
+WORLD.ground=gmat;groundLook();
 // Meadow (Medium and up): real rolling hills and peaks outside the walls (03b-terrain.js) in place of the flat land disk and the icosahedron mountains
 const HILLS=typeof Terrain!=="undefined"&&Terrain.has(key,opt); // Medium and up on Meadow and the six other outdoor stages (Terrain.SCENERY_MAX_TIER): Low and Potato keep the lighter disk and mountains
 const MDW=HILLS&&key==="meadow"; // the in-arena Meadow dressing (fuller crowns, grass) stays Meadow-only: the other stages get terrain outside the walls and nothing new inside

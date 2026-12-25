@@ -37,7 +37,7 @@ const d=DEF[k];if(!d||!sc.fog)return false;
 reset();kind=k;on=true;TG=1;last=wave;hzT=2.5;gT=3;
 if(typeof MapFx!=="undefined"&&MapFx.settle)MapFx.settle(); // a lightning strike in flight would be snapshotted as the base sky
 const u=Sky.u;snap={cT:u.cT.value.clone(),cM:u.cM.value.clone(),cH:u.cH.value.clone(),cc:u.cc.value.clone(),fog:sc.fog.color.clone(),near:sc.fog.near,far:sc.fog.far,hc:hemi.color.clone(),hg:hemi.groundColor.clone(),sc:sun.color.clone(),si:sun.intensity,stars:u.stars.value};
-ov=document.createElement("div");ov.style.cssText="position:fixed;inset:-3%;z-index:8;pointer-events:none;opacity:0;background:"+d.vig;document.body.appendChild(ov);
+ov=document.createElement("div");ov.style.cssText="position:fixed;inset:-3%;z-index:3;pointer-events:none;opacity:0;background:"+d.vig;document.body.appendChild(ov);
 const n=SOFT?Math.round(d.pt.n*.4):d.pt.n,pos=new Float32Array(n*3);
 for(let i=0;i<n;i++){pos[i*3]=P.x+(rnd()-.5)*70;pos[i*3+1]=rnd()*d.pt.top;pos[i*3+2]=P.z+(rnd()-.5)*70}
 const geo=new T.BufferGeometry();geo.setAttribute("position",new T.BufferAttribute(pos,3));

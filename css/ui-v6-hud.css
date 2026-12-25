@@ -8,13 +8,16 @@
    - restarting an effect swaps between two identical keyframes (class a / b), so no effect forces a reflow; JS writes a value only when it changed.
    - prefers-reduced-motion and body.lite (Low, Potato) show every state, just still: no pulse, no pop, no sweep, no rise. */
 
-#hud,#bossbar,.dn,#stb,#kcf,#lhv{--ink:#F2EBDD;--ink-s:rgba(242,235,221,.95);--ac:#FF7A1A;--ac-soft:#fdba74;--ok:#86efac;--gold:#F5B73B;--bad:#ef4444;--hud-sh:0 0 2px #000,0 0 3px rgba(0,0,0,.9),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.6);--hud-ease:cubic-bezier(.22,1,.36,1)}
+#hud,#bossbar,.dn,#stb,#kcf,#lhv{--ink:#F2EBDD;--ink-s:rgba(242,235,221,.95);--ac:#FF7A1A;--ac-soft:#fdba74;--ok:#86efac;--gold:#F5B73B;--bad:#ef4444;--hud-sh:0 0 2px #000,0 0 3px rgba(0,0,0,.9),0 1px 5px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.6);--hud-ease:cubic-bezier(.22,1,.36,1);--hud-bk:rgba(10,8,5,.6)}
 #hud{font-family:var(--f-ui);color:var(--ink);text-shadow:var(--hud-sh)}
 #hud .ic{width:16px;height:16px;flex:none}
-/* a soft dark patch behind each text cluster (static gradients, no blur) keeps plain text readable over snow and sky; see the contrast check in tools/probe-hud.mjs */
-#hud::before,#hud::after{content:"";position:absolute;left:0;width:100%;pointer-events:none}
-#hud::before{top:0;height:240px;background:radial-gradient(ellipse 380px 170px at 215px 60px,rgba(10,8,5,.72),transparent),radial-gradient(ellipse 300px 110px at 50% 44px,rgba(10,8,5,.62),transparent),radial-gradient(ellipse 280px 130px at calc(100% - 110px) 62px,rgba(10,8,5,.72),transparent)}
-#hud::after{bottom:0;height:250px;background:radial-gradient(ellipse 330px 170px at calc(100% - 160px) calc(100% - 80px),rgba(10,8,5,.68),transparent)}
+/* A small backing behind each plain-text readout keeps it legible over snow and sky. Never a screen-wide shade: each patch is the size of its own readout (contrast check:
+   tools/probe-hud.mjs). The patch is drawn by a box-shadow spread from inside the box, so it adds no scrollable width; z-index:-1 keeps it behind all HUD content. */
+#hpw::before,#arm::before,#regen:not(:empty)::before,#boosts:not(:empty)::before,#lowl:not(:empty)::before,#topc::before,#lbd::before,#gn:not(:empty)::before,#ammo>div:first-of-type::before{content:"";position:absolute;z-index:-1;inset:5px 0;border-radius:2px;background:var(--hud-bk);box-shadow:0 0 0 8px var(--hud-bk);pointer-events:none}
+#hpw::before{inset:4px 0 8px}
+#arm::before{inset:8px 0}
+#gn,#ammo>div:first-of-type{position:relative}
+#gn{width:fit-content;margin-left:auto}
 
 /* ---------- health, armor, regen, low-health label (top left) ---------- */
 #hpw{left:14px;top:calc(12px + env(safe-area-inset-top,0px));width:310px;display:flex;align-items:center;gap:10px;padding:0;background:none;border:0}
@@ -46,7 +49,7 @@
 #wvt[data-f="2"] i:nth-child(-n+1),#wvt[data-f="3"] i:nth-child(-n+2),#wvt[data-f="4"] i:nth-child(-n+3),#wvt[data-f="5"] i:nth-child(-n+4){background:var(--ac)}
 #wvt[data-f="1"] i:nth-child(1),#wvt[data-f="2"] i:nth-child(2),#wvt[data-f="3"] i:nth-child(3),#wvt[data-f="4"] i:nth-child(4),#wvt[data-f="5"] i:nth-child(5){background:repeating-linear-gradient(135deg,rgba(242,235,221,.7) 0 3px,rgba(242,235,221,.14) 3px 6px)}
 #wvt[data-b="1"] i:last-child{background:var(--bad)}
-#kc{left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;align-items:baseline;gap:6px;padding:4px 14px 5px;border-radius:99px;background:var(--pill);border:1px solid rgba(255,255,255,.1);white-space:nowrap}
+#kc{left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;align-items:baseline;gap:6px;padding:4px 14px 5px;border-radius:10px;background:var(--pill);border:1px solid rgba(255,255,255,.1);white-space:nowrap}
 #kc svg{width:16px;height:16px;align-self:center;color:var(--ac-soft)}
 #kcn{font-size:20px;font-weight:700}#kct{font-size:15px;color:var(--ink-s);font-weight:600}#kcs{font-size:13px;color:var(--ink-s);margin-left:6px}
 
@@ -98,7 +101,7 @@ body.lite #radar{box-shadow:none}
 @keyframes hud-msg{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
 #respawn{left:0;right:0;top:38%;text-align:center;font-size:1.5rem;font-weight:800}
 #tut small{color:var(--ink-s)}
-#tut{left:50%;top:calc(104px + env(safe-area-inset-top,0px));transform:translateX(-50%);max-width:min(92vw,520px);padding:10px 18px 12px;border-radius:var(--r-card);white-space:normal;text-align:center;background:rgba(21,19,15,.84);border:1px solid rgba(255,255,255,.1);font-weight:600}
+#tut{left:50%;top:calc(104px + env(safe-area-inset-top,0px));transform:translateX(-50%);max-width:min(92vw,520px);padding:10px 18px 12px;border-radius:var(--r1);white-space:normal;text-align:center;background:rgba(21,19,15,.84);border:1px solid rgba(255,255,255,.1);font-weight:600}
 #dmg{inset:0;box-shadow:inset 0 0 110px 10px rgba(239,68,68,.85);opacity:0;transition:opacity .25s}
 #hdir{left:50%;top:50%;width:0;height:0;opacity:0;transform:rotate(var(--r,0deg))}
 #hdir i{position:absolute;left:-110px;top:-110px;width:220px;height:220px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 220'%3E%3Cpath d='M60 23.4A100 100 0 0 1 160 23.4' fill='none' stroke='%23000' stroke-opacity='.35' stroke-width='11' stroke-linecap='round'/%3E%3Cpath d='M60 23.4A100 100 0 0 1 160 23.4' fill='none' stroke='%23ef4444' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat}
@@ -117,7 +120,7 @@ body.lite #radar{box-shadow:none}
 #rlr.on{opacity:1}
 #rlr circle{fill:none;stroke:var(--ac);stroke-width:3;stroke-linecap:round;stroke-dasharray:113.1;stroke-dashoffset:calc(113.1px * (1 - var(--p,0)));transform:rotate(-90deg);transform-origin:22px 22px}
 #rlr .tr{stroke:rgba(0,0,0,.5);stroke-width:5;stroke-dasharray:none;stroke-dashoffset:0;transform:none}
-#kcf{left:50%;top:calc(50% + 46px);height:30px;padding:0 14px;border-radius:15px;display:flex;align-items:center;gap:8px;background:rgba(190,30,40,.92);color:#fff;font-size:15px;font-weight:700;white-space:nowrap;text-shadow:none;opacity:0;transform:translateX(-50%);pointer-events:none}
+#kcf{left:50%;top:calc(50% + 46px);height:30px;padding:0 14px;border-radius:8px;display:flex;align-items:center;gap:8px;background:rgba(190,30,40,.92);color:#fff;font-size:15px;font-weight:700;white-space:nowrap;text-shadow:none;opacity:0;transform:translateX(-50%);pointer-events:none}
 #kcf svg{width:14px;height:14px;flex:none}
 #kcf em{display:none;font:700 12px/1 var(--f-cap);font-style:normal;letter-spacing:.1em;text-transform:uppercase;padding:3px 6px;border-radius:5px;background:var(--ac);color:#15130F}
 #kcf.hs em{display:inline}
@@ -184,7 +187,7 @@ body:not(.playing) .dn{display:none}
 @keyframes hud-boss-b{from{opacity:0;transform:translateX(-50%) translateY(-10px)}}
 
 /* ---------- low health: red edge (#lhv in body) and the label ---------- */
-#lhv{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;box-shadow:inset 0 0 calc(60px + 90px*var(--lh,0)) rgba(200,10,20,.7);transition:opacity .3s}
+#lhv{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;box-shadow:inset 0 0 calc(60px + 90px*var(--lh,0)) rgba(200,10,20,.7);transition:opacity .3s}
 body.lowhp #lhv{opacity:calc(.25 + .75*var(--lh,0));animation:hud-lhp 1s ease-in-out infinite}
 @keyframes hud-lhp{0%,100%{opacity:calc(.12 + .6*var(--lh,0))}15%{opacity:calc(.25 + .75*var(--lh,0))}}
 #hpw.low .hpbar{animation:hud-beat 1s ease-in-out infinite}
@@ -222,8 +225,6 @@ body.lowhp #lhv{opacity:calc(.25 + .75*var(--lh,0));animation:hud-lhp 1s ease-in
    Bottom: ammo between the two thumbs, streak chip above it. The stick (#tj and the zone #tz) and the right-hand controls keep their rectangles; nothing here is tappable except the radar (opens the map).
    No blur anywhere (css/mobile.css switches the backdrop filter off on #hud and #tc); text chips keep the solid --pill fill. */
 html.mobile-ui #hud{--cl:calc(var(--ml) + 124px)}
-html.mobile-ui #hud::before{height:170px;background:radial-gradient(ellipse 200px 40px at calc(var(--ml) + 118px) 22px,rgba(10,8,5,.8),rgba(10,8,5,.6) 62%,transparent),radial-gradient(ellipse 170px 84px at calc(var(--ml) + 136px) 84px,rgba(10,8,5,.66),transparent),radial-gradient(ellipse 230px 60px at 50% 34px,rgba(10,8,5,.6),transparent)}
-html.mobile-ui #hud::after{height:130px;background:radial-gradient(ellipse 200px 90px at calc(100% - var(--mr) - 330px) calc(100% - 44px),rgba(10,8,5,.62),transparent)}
 html.mobile-ui #hpw{left:var(--ml);top:var(--mt);width:236px;height:22px;gap:7px}
 html.mobile-ui #hpw .hpbar{height:10px}
 html.mobile-ui #hpw b{font-size:16px}
@@ -289,20 +290,21 @@ body:has(#tc[data-m=range]) #topc{top:calc(var(--mt) + 110px);max-width:40%}
  html.mobile-ui #lowl{top:calc(var(--mt) + 82px)}
  html.mobile-ui #regen,html.mobile-ui #hud:has(#arm:not(.hid)) #regen{top:calc(var(--mt) + 98px)}
  html.mobile-ui #boosts{top:calc(var(--mt) + 114px)}
- html.mobile-ui #kc{left:var(--ml);transform:none;top:calc(var(--mt) + 82px)}
+ html.mobile-ui #kc{left:var(--ml);transform:none;top:calc(var(--mt) + 208px)}
  html.mobile-ui #kfeed{display:none}
  html.mobile-ui #bossbar{top:calc(var(--mt) + 212px);width:min(86vw,520px)}
  html.mobile-ui #ammo{left:50%;right:auto;bottom:calc(var(--mb) + 215px);transform:translateX(-50%);text-align:center}
  html.mobile-ui #slots{justify-content:center}
+ html.mobile-ui #gn{margin-right:auto}
  html.mobile-ui #stk{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--mb) + 295px);transform-origin:center}
  html.mobile-ui #xptxt{display:none}
  html.mobile-ui #stb{top:32%}
  html.mobile-ui #msg{top:40%;max-width:calc(100% - var(--ml) - var(--mr));font-size:19px}
- html.mobile-ui #rgun{top:calc(var(--mt) + 158px);max-width:calc(100% - var(--ml) - var(--mr));width:max-content}
+ html.mobile-ui #rgun{top:calc(var(--mt) + 208px);max-width:calc(100% - var(--ml) - var(--mr));width:max-content}
  html.mobile-ui #lhv{box-shadow:inset 0 0 calc(44px + 70px*var(--lh,0)) rgba(220,20,30,.9)}
 html.mobile-ui #tut{max-width:calc(100% - 32px);bottom:calc(var(--mb) + 290px)}
  body:has(#tc[data-m=parkour]) #topc{top:calc(var(--mt) + 160px)}
- body:has(#tc[data-m=range]) #topc{top:calc(var(--mt) + 210px)}
+ body:has(#tc[data-m=range]) #topc{top:calc(var(--mt) + 270px)}
 }
 
 /* touch controls: dark glass-free discs with a light ring and a thin black outline, legible over snow and over night maps; orange when held */
@@ -340,3 +342,28 @@ body.lite .dn.hs.go2{animation-name:hud-fade2}
 #hpt{display:none}
 #hp,#xpfill,#bossbar .bf,#hm,#dmg,#rlr,#lhv,.kf,#cross,#cross i,#cross u,#tc button,#tj,#tj b{transition:none}
 }
+
+/* ---------- phones and tablets, in a match: toasts start below the health row and the buttons, two at most (the range weapon picker fills the top, so there they sit under the crosshair) ---------- */
+html.mobile-ui body.playing #toasts{top:calc(var(--mt) + 100px)}
+@media (orientation:portrait){html.mobile-ui body.playing #toasts{top:calc(var(--mt) + 264px)}}
+@media (orientation:landscape) and (max-height:500px){
+html.mobile-ui body.playing:has(#tut:not(.hid)) #toasts{top:calc(50% + 24px)}
+html.mobile-ui body.playing:has(#tut:not(.hid)) #toasts .toast:nth-last-child(n+2){display:none}
+}
+/* the shortest landscape: a second toast would sit on the crosshair */
+@media (orientation:landscape) and (max-height:380px){html.mobile-ui body.playing #toasts .toast:nth-last-child(n+2){display:none}}
+html.mobile-ui body.playing:has(#tc[data-m=range]) #toasts{top:calc(50% + 24px)}
+html.mobile-ui body.playing #toasts .toast:nth-last-child(n+3){display:none}
+/* one at a time where a second would reach the centre message; on a portrait range that message also moves under the toast */
+html.mobile-ui body.playing:has(#tc[data-m=range]) #toasts .toast:nth-last-child(n+2){display:none}
+@media (orientation:portrait){
+html.mobile-ui body.playing #toasts .toast:nth-last-child(n+2){display:none}
+html.mobile-ui body:has(#tc[data-m=range]) #msg{top:calc(50% + 80px)}
+}
+/* a short portrait range has no room under the crosshair for both (the ammo sits close below it): the score moves beside the radar, the toast takes its old place above the crosshair and the message stays just under it */
+@media (orientation:portrait) and (max-height:820px){
+html.mobile-ui body:has(#tc[data-m=range]) #topc{left:calc(var(--ml) + 128px);top:calc(var(--mt) + 148px);max-width:calc(100% - var(--ml) - var(--mr) - 128px)}
+html.mobile-ui body.playing:has(#tc[data-m=range]) #toasts{top:calc(var(--mt) + 270px)}
+html.mobile-ui body:has(#tc[data-m=range]) #msg{top:calc(50% + 6px)}
+}
+@media (orientation:portrait) and (max-height:660px){html.mobile-ui body:has(#tc[data-m=range]) #msg{font-size:14px}}

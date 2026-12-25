@@ -170,6 +170,7 @@ vec2 ip=instanceMatrix[3].xz;float fd=1.-smoothstep(26.,40.,distance(ip,cameraPo
 float wp=windT*1.8+ip.x*.23+ip.y*.19;vec3 wd=vec3(sin(wp)+.35*sin(wp*2.3+ip.y),0.,.55*cos(wp*1.4));transformed+=gh*gh*${amp}*(wd*mat3(instanceMatrix));`);
 sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);");};
 if(fxOn)fogFx(mat,"gr"+amp);else mat.customProgramCacheKey=()=>"grass"+amp;
+if(typeof Post!=="undefined")Post.backlight(mat,.9); // after the fog patch, which sets the cache key afresh
 const im=new T.InstancedMesh(clump(),mat,want),M=new T.Matrix4(),Q=new T.Quaternion(),V=new T.Vector3(),Sc=new T.Vector3(),Y=new T.Vector3(0,1,0),C=new T.Color();
 let k=0;for(let tries=0;k<want&&tries<want*5;tries++){const x=(r()-.5)*(H*2-2),z=(r()-.5)*(H*2-2),d=no.fbm(x*.07,z*.07,3);
 if(r()>ss(.3,.62,d)+.08||!ok(x,z))continue;                                    // patchy: thick tufts in some places, bare earth in others

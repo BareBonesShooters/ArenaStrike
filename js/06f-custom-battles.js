@@ -112,7 +112,7 @@ marker=new T.Mesh(new T.RingGeometry(freePlacement()?.4:.75,freePlacement()?.5:1
 }
 function loadLevel(n){
 level=Math.max(0,Math.min(catalog.length-1,n));resetLayout=null;simTime=0;clearUnits();if(campaign)landscape=Math.max(0,BattleVisuals.maps.findIndex(m=>m.id===currentLevel().map));battlefield();layout=campaign?currentLevel().enemy.map(e=>({...e})):[];
-layout.forEach(makeUnit);running=started=false;finished=null;team=editing()?1:0;erase=false;notice=editing()?"The whole island is your battlefield. Place red enemies anywhere, then test and publish.":freePlacement()?"Place blue troops anywhere on the island within your budget, then start the battle.":campaign?"Place troops on the blue side, then start the battle.":"Choose a team and unit, then click the ground to place it.";overview();paint();
+layout.forEach(makeUnit);running=started=false;finished=null;team=editing()?1:0;erase=false;notice=editing()?"The whole island is your battlefield. Place red enemies anywhere, then test and publish.":freePlacement()?"Place blue troops anywhere on the island within your budget, then start the battle.":campaign?"Place troops on the blue side, then start the battle.":"Choose a team and unit, then "+kw("click","tap")+" the ground to place it.";overview();paint();
 }
 function start(m){
 if(!BattleRules.isMode(m))return false;

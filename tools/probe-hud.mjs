@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node tools/probe-hud.mjs [--modes=default,motion,lite,potato,phone]
+// node tools/probe-hud.mjs [--modes=default,motion,lite,potato,phone,fixes]
 // The in-match HUD in a real browser (UI Phase B, Task 7), 1440x900:
 //  cost:    no element of #hud, #bossbar, .dn or #stb has a computed backdrop-filter or filter (the scope reticle and the death card are their own surfaces);
 //           every animation that runs during a scripted 10 s fight uses only transform and opacity; the node count of #hud after the fight is within +10 of idle;
@@ -15,10 +15,13 @@
 //           boss bar, boosts, ammo and streak overlap no control and each other; health, wave and kills sit on one line without clipping; ammo numerals 40 px; no sideways scroll; no
 //           backdrop-filter or filter in the HUD or the controls; rotating keeps every HUD id visible or intentionally hidden (kill feed and XP label in portrait)
 //  motion:  reduced motion leaves no running animation except the step-timed hold-and-hide (hud-fade); Low and Potato run no pulse or pop; Ultra runs the low-health pulse
+//  fixes:   regressions that shipped once: the keycap class .kb must not style <html> or #ps (body filled the window no more, so a screen shake greyed the screen); no screen-wide
+//           shade in #hud::before/::after; the Corrupted Arena overlay stays under the HUD and the touch controls; every range and touch button is the top element at its own
+//           centre; the portrait Loadout does not swipe sideways
 import { openGame } from "./lib/browser.mjs";
 
 const arg = k => (process.argv.find(a => a.startsWith(`--${k}=`)) || "").split("=")[1];
-const MODES = (arg("modes") || "default,motion,lite,potato,phone").split(",");
+const MODES = (arg("modes") || "default,motion,lite,potato,phone,fixes").split(",");
 let fail = 0, total = 0;
 const ck = (name, ok, detail = "") => { total++; if (!ok) fail++; console.log(`${ok ? "PASS" : "FAIL"} ${name.padEnd(64)} ${ok && detail.length > 150 ? detail.slice(0, 150) + "..." : detail}`); };
 const OLD_IDS = "hpw hp hpn coins boosts xpbar xpfill xptxt topc top sub kc kcn kct kcs lbd kfeed rgun ammo gn am amx msg respawn dth regen tut dmg hdir scopeov radar sbd cross hm".split(" ");
@@ -352,6 +355,66 @@ async function runPhone() {
   } finally { await g.close(); }
 }
 
-for (const m of MODES) await (m === "phone" ? runPhone() : run(m));
+async function runFixes() {
+  for (const [w, h, mobile] of [[1440, 900, false], [390, 844, true], [844, 390, true]]) {
+    const tag = `[fixes ${w}x${h}]`, g = await openGame({ tier: 1, width: w, height: h, mobile }), p = g.page;
+    try {
+      await start(p, "waves"); await noShake(p);
+      const s = await p.evaluate(() => {
+        const rects = () => ["#hpw", "#topc", "#ammo", "#radar"].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }).join(" ");
+        const root = document.documentElement, ps = document.getElementById("ps"), font = () => { const f = getComputedStyle(ps); return `${f.display} ${f.fontSize} ${f.fontWeight} ${f.borderTopWidth}`; }, plain = (ps.classList.remove("kb"), font());
+        root.classList.add("kb"); ps.classList.add("kb");
+        const c = getComputedStyle(root), b = document.body.getBoundingClientRect(), a = rects(), keyed = font();
+        document.body.style.transform = "translate(0px,0px)"; const z = rects(); document.body.style.transform = ""; ps.classList.remove("kb");
+        return { html: c.display + " " + c.fontSize, body: [b.x, b.y, b.width, b.height].map(Math.round), a, z, plain, keyed,
+          shade: ["::before", "::after"].map(q => getComputedStyle(document.getElementById("hud"), q).content) };
+      });
+      ck(`.kb leaves <html> alone: a block, 1rem = 12.8 px ${tag}`, s.html === "block 12.8px", s.html);
+      ck(`body fills the window and a transform on it (screen shake) leaves the HUD in place ${tag}`, s.body.join() === [0, 0, w, h].join() && s.a === s.z, JSON.stringify([s.body, s.a, s.z]));
+      ck(`.kb leaves the pause screen's text alone ${tag}`, s.plain === s.keyed, `${s.plain} | ${s.keyed}`);
+      ck(`no screen-wide shade over the game ${tag}`, s.shade.every(x => x === "none"), s.shade.join(" "));
+      if (mobile) {
+        await start(p, "range"); await noShake(p);
+        const r = await p.evaluate(() => [...document.querySelectorAll("#rgun button, #tc button")].filter(b => b.offsetWidth && getComputedStyle(b).visibility !== "hidden").map(b => {
+          const q = b.getBoundingClientRect(), t = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return b.contains(t) ? "" : (b.id || b.textContent.trim() || b.getAttribute("aria-label")) + " under " + (t && (t.id || t.tagName)); }));
+        ck(`range: every picker and touch button can be tapped ${tag}`, r.length >= 12 && r.every(x => !x), r.filter(x => x).join(", ") || `${r.length} buttons`);
+      }
+      // last: the level order is changed for this page only
+      await p.evaluate(() => { try { quit(); } catch (e) {} state = "lobby"; window.__order = LV_ORDER.slice(); LV_ORDER.splice(0, LV_ORDER.length, "corrupt"); startGame0("waves"); P.prot = 1e6; wn = 1e9; });
+      await p.waitForFunction(() => [...document.body.children].some(d => d.style.background.includes("radial-gradient") && +d.style.opacity > 0), null, { timeout: 20000 }).catch(() => {});
+      const z = await p.evaluate(() => { const Z = e => +getComputedStyle(e).zIndex, over = [...document.body.children].filter(d => d.tagName === "DIV" && d.style.position === "fixed" && d.style.pointerEvents === "none" && d.style.background.includes("gradient"));
+        const tc = document.getElementById("tc"); return { over: over.map(Z), hud: Z(document.getElementById("hud")), tc: tc && getComputedStyle(tc).display !== "none" ? Z(tc) : null }; });
+      ck(`Corrupted Arena: the red overlay stays under the HUD${mobile ? " and the touch controls" : ""} ${tag}`, z.over.length >= 2 && z.over.every(v => v < z.hud && (!mobile || v < z.tc)), JSON.stringify(z));
+      // every standing full-screen overlay: each level modifier, each phase and the low-health edge, one at a time, plus a sweep for anything else painted over the whole screen
+      // the low-health edge is made by the game loop the first time health drops under 30
+      await p.evaluate(() => { P.hp = 5; }); await p.waitForFunction(() => document.getElementById("lhv") && document.body.classList.contains("lowhp"), null, { timeout: 20000 }).catch(() => {});
+      const all = await p.evaluate(() => {
+        const Z = e => +getComputedStyle(e).zIndex || 0, $id = id => document.getElementById(id), tc = $id("tc");
+        const limit = Math.min(Z($id("hud")), tc && getComputedStyle(tc).display !== "none" ? Z(tc) : Infinity), seen = {}, bad = new Set();
+        const sweep = tag => { for (const e of document.querySelectorAll("body *")) { const c = getComputedStyle(e);
+          if (c.position !== "fixed" || c.pointerEvents !== "none" || c.display === "none" || c.visibility === "hidden" || !(c.backgroundImage.includes("gradient") || c.boxShadow.includes("inset"))) continue;
+          const r = e.getBoundingClientRect(); if (r.width >= innerWidth && r.height >= innerHeight) { seen[tag] = (seen[tag] || []).concat(e.id || e.className || "overlay"); if (Z(e) >= limit) bad.add(`${tag}: ${e.id || e.className || "overlay"} z ${Z(e)}`); } } };
+        Phase.reset(); corrReset(); LV.reset(); LV_ORDER.splice(0, LV_ORDER.length, ...window.__order);
+        for (let n = 1; n <= 80; n++) { wave = n; LV.startWave(); if (document.querySelector(".lvov")) sweep(LV.mod); }
+        LV.reset();
+        for (const k of ["frost", "blight", "ember"]) { Phase.begin(k); sweep(k); Phase.reset(); }
+        sweep("low health");
+        return { limit, kinds: Object.keys(seen).sort(), bad: [...bad], low: (seen["low health"] || []).includes("lhv") };
+      });
+      ck(`every level, phase and low-health overlay stays under the HUD${mobile ? " and the touch controls" : ""} ${tag}`,
+        ["blackout", "heatwave", "goldrush", "frenzy", "frost", "blight", "ember"].every(k => all.kinds.includes(k)) && all.low && !all.bad.length, JSON.stringify(all));
+      if (mobile && w < h) {
+        await p.evaluate(() => { try { quit(); } catch (e) {} goLobby(); openPage("load"); }); await p.waitForTimeout(700);
+        const l = await p.evaluate(() => { const b = document.getElementById("pgb"), k = b.querySelector(".pg-lk"); return { sw: b.scrollWidth, cw: b.clientWidth, lk: Math.round(k.getBoundingClientRect().width) }; });
+        ck(`portrait Loadout does not swipe sideways ${tag}`, l.sw <= l.cw && l.lk <= w, JSON.stringify(l));
+      }
+      ck(`no console errors ${tag}`, !g.errors.some(e => !NOISE.test(e)), JSON.stringify(g.errors.filter(e => !NOISE.test(e)).slice(0, 3)));
+    } catch (e) {
+      ck(`probe ran to the end ${tag}`, false, e.message.split("\n")[0]);
+    } finally { await g.close(); }
+  }
+}
+
+for (const m of MODES) await (m === "phone" ? runPhone() : m === "fixes" ? runFixes() : run(m));
 console.log(fail ? `\n${fail} of ${total} failed` : `\nall ${total} checks passed`);
 process.exit(fail ? 1 : 0);

@@ -109,10 +109,12 @@ gl_FragColor.rgb=fc;
 #endif`};
 // liquid: ONE InstancedMesh (one draw call; o.core/o.coreK add a hot middle, same call) of a 24x24 grid (o.seg lowers it, 4 to 24: a level with many patches trades vertices for triangle budget), one instance per patch {x,z,w,d,ry}; Medium and up only.
 // The vertex shader lifts a slow wave (amp, flat at the rim); the fragment mixes deep to shallow, rings the rim with foam and fades the edge. No depth texture, no extra pass.
+// o.sheen (0..1, default 0) adds a wet surface: at grazing angles it mirrors the sky's gradient, and small ripples catch a glint of the sun.
 function liquid(grp,patches,o){
 if(!tierOk(2)||!patches||!patches.length)return null;
 const sg=Math.max(4,Math.min(24,o.seg|0||24)),geo=new T.PlaneGeometry(1,1,sg,sg);geo.rotateX(-Math.PI/2);
-const uniforms=T.UniformsUtils.merge([T.UniformsLib.fog,{}]);
+const uniforms=T.UniformsUtils.merge([T.UniformsLib.fog,{}]),sheen=Math.max(0,Math.min(1,+o.sheen||0));
+if(sheen)Object.assign(uniforms,{uSheen:{value:sheen},uSkyH:Sky.u.cH,uSkyM:Sky.u.cM});
 Object.assign(uniforms,{uTime:Sky.u.time,uMotion:U.motion,uDeep:{value:new T.Color(o.deep)},uShallow:{value:new T.Color(o.shallow)},uFoam:{value:new T.Color(o.foam)},
 uAmp:{value:o.amp==null?.05:o.amp},uSpeed:{value:o.speed==null?1:o.speed},uSeed:{value:(o.seed||0)%97},uAlpha:{value:o.alpha==null?.92:o.alpha},uCore:{value:new T.Color(o.core==null?o.shallow:o.core)},uCoreK:{value:o.core==null?0:Math.min(1,o.coreK==null?.9:o.coreK)}},WFOG.uniforms());
 const vs=`uniform float uTime,uMotion,uAmp,uSpeed,uSeed;varying vec2 vUv;varying float vW;varying vec3 vWP;
@@ -128,7 +130,7 @@ vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
 }`;
 const fs=`uniform vec3 uDeep,uShallow,uFoam,uCore;uniform float uTime,uMotion,uSpeed,uSeed,uAlpha,uCoreK;varying vec2 vUv;varying float vW;varying vec3 vWP;
-${WFOG.pars}
+${WFOG.pars}${sheen?"uniform float uSheen;uniform vec3 uSkyH,uSkyM;":""}
 #include <fog_pars_fragment>
 void main(){
 float r=length(vUv);if(r>1.)discard;
@@ -138,7 +140,12 @@ float foam=exp(-pow((r-ring)/.07,2.))*(.55+.45*vW);
 vec3 c=mix(uDeep,uShallow,clamp(vW*.55+smoothstep(.2,.95,r)*.45,0.,1.));
 c+=uShallow*smoothstep(.86,1.,vW)*.12;
 c=mix(c,uCore*(.88+.24*vW),(1.-smoothstep(.5,.78,r))*uCoreK); // optional hot core (lava): a brighter middle that pulses with the wave
-c=mix(c,uFoam,foam*.85);
+c=mix(c,uFoam,foam*.85);${sheen?`
+vec3 V=normalize(cameraPosition-vWP);vec2 q=vWP.xz;
+vec3 N=normalize(vec3(.05*cos(q.x*2.3+q.y*1.1+tt*1.7)+.03*cos(q.x*5.1-q.y*3.7-tt*2.3),1.,.05*cos(q.y*2.7-q.x*.9-tt*1.4)+.03*cos(q.y*4.3+q.x*4.9+tt*2.1)));
+vec3 R=reflect(-V,N);
+c=mix(c,mix(uSkyH,uSkyM,smoothstep(0.,.32,R.y)),min(pow(1.-clamp(dot(N,V),0.,1.),4.)*1.2,.75)*uSheen);
+c+=sunC*pow(max(dot(R,normalize(sunD)),0.),90.)*uSheen*1.2;`:""}
 float a=uAlpha*(1.-smoothstep(.9,1.,r));
 gl_FragColor=vec4(c,a);
 #include <colorspace_fragment>
@@ -352,6 +359,7 @@ mat.onBeforeCompile=sh=>{sh.uniforms.windT=Sky.u.time;sh.uniforms.uMotion=U.moti
 sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float gh;uniform float windT,uMotion;").replace("#include <begin_vertex>","#include <begin_vertex>\n"+SWAY(amp));
 sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);")};
 if(typeof fogFx==="function"&&typeof LOD!=="undefined"&&LOD.cloud>0)fogFx(mat,"vn"+amp);else mat.customProgramCacheKey=()=>"vn"+amp;
+if(typeof Post!=="undefined")Post.backlight(mat,.9);
 const m=new T.InstancedMesh(geo,mat,n),a=m.instanceMatrix.array,cl=new Float32Array(n*3),base=new T.Color(o.col==null?0x3f8a2c:o.col);
 for(let i=0;i<n;i++){const q=anchors[i],L=q.len||len,ry=r()*6.2832,c=Math.cos(ry),s=Math.sin(ry),b=i*16,k=.82+.36*r();
 a[b]=c*L;a[b+1]=0;a[b+2]=-s*L;a[b+3]=0;a[b+4]=0;a[b+5]=L;a[b+6]=0;a[b+7]=0;a[b+8]=s*L;a[b+9]=0;a[b+10]=c*L;a[b+11]=0;a[b+12]=q.x;a[b+13]=q.y;a[b+14]=q.z;a[b+15]=1;

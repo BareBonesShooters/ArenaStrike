@@ -104,6 +104,12 @@ test("finish.mjs runs probe-maps after perf", () => {
   assert.ok(i >= 0 && j > i && k > j, "steps order perf, probe-maps, probe-ui");
 });
 
+test("finish.mjs runs probe-tone right after probe-maps", () => {
+  const src = fs.readFileSync(path.join(ROOT, "tools/finish.mjs"), "utf8");
+  assert.match(src, /\["probe-maps", \["tools\/probe-maps\.mjs"\]\], \["probe-tone", \["tools\/probe-tone\.mjs"\]\]/);
+  assert.ok(!src.includes("--before"), "finish must never re-record the tone baseline");
+});
+
 test("README documents both tools", () => {
   const src = fs.readFileSync(path.join(ROOT, "tools/README.md"), "utf8");
   assert.ok(src.includes("node tools/map-shots.mjs"));

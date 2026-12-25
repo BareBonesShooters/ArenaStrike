@@ -313,3 +313,35 @@ reset(2);const P1=[{x:0,z:0,w:2,d:2,ry:0}],o={name:"l",deep:1,shallow:2,foam:3,s
 try{MapFx.quiet(true);assert.ok(MapFx.liquid(grp(),P1,o),"liquid is built");assert.deepEqual(Array.from(MapFx.active()),["l"])}finally{MapFx.quiet(false)}});
 test("clear() leaves quiet alone (buildWorld clears effects inside the lobby build)",()=>{
 reset(1);try{MapFx.quiet(true);MapFx.clear();assert.equal(quietCalls().weather(),null)}finally{MapFx.quiet(false)}});
+
+// ---- graphics effects, task 3: bog sheen and foliage backlight ----
+const sha=s=>require("node:crypto").createHash("sha1").update(s).digest("hex");
+const PAT=[{x:0,z:0,w:6,d:4,ry:0}],LQ={name:"slime",deep:0x203010,shallow:0x6a8a30,foam:0xcce080,seed:3};
+
+test("liquid without sheen builds the same shader source as before",()=>{
+for(const o of[LQ,Object.assign({sheen:0},LQ)]){reset(2);const m=MapFx.liquid(grp(),PAT,o).material;
+assert.equal(sha(m.vertexShader+"\n"+m.fragmentShader),"32a31ed28b274f40ad8bb4b39f7b13cdf7cbab8f");assert.equal(m.uniforms.uSheen,undefined)}});
+
+test("liquid sheen reflects the sky with a sun glint, clamped to 0..1, and freezes with the motion switch",()=>{
+reset(2);const m=MapFx.liquid(grp(),PAT,Object.assign({sheen:3},LQ)).material;
+assert.equal(m.uniforms.uSheen.value,1);assert.ok(m.uniforms.uSkyH.value&&m.uniforms.uSkyM.value);
+assert.ok(/uSheen/.test(m.fragmentShader)&&/reflect\(/.test(m.fragmentShader)&&/sunC\*pow/.test(m.fragmentShader));
+assert.ok(!/uTime\*(?!uMotion)/.test(m.fragmentShader),"every use of the clock goes through the motion switch")});
+
+test("Post.backlight keeps an earlier onBeforeCompile and gets its own program cache key",()=>{
+const post=fs.readFileSync(path.join(ROOT,"js","02b-post.js"),"utf8");
+class V{set(){return this}}
+const u={sunDir:{value:1},sunCol:{value:2}},S={gfx:2,opt:{}};
+const c=vm.createContext({T:{Color:V,Vector2:V,Vector3:V,Matrix3:V,Pass:class{},NoToneMapping:0},S,SOFT:false,Sky:{u},WORLD:{},rd:{domElement:{style:{}}},
+addEventListener(){},document:{body:{classList:{add(){},remove(){}}}},innerWidth:800,innerHeight:600,console});
+vm.runInContext(post+"\nthis.Post=Post;",c);
+let ran=0;const m={userData:{},onBeforeCompile(){ran++},customProgramCacheKey:()=>"mine"};
+c.Post.backlight(m,.7);
+const sh={uniforms:{},vertexShader:"",fragmentShader:"#include <common>\n#include <envmap_fragment>"};
+m.onBeforeCompile(sh);
+assert.equal(ran,1,"the earlier hook still runs");assert.equal(m.customProgramCacheKey(),"minebl");
+assert.equal(sh.uniforms.blDir,u.sunDir,"shares the sun");assert.equal(sh.uniforms.blCol,u.sunCol);assert.equal(sh.uniforms.blK.value,.7);
+assert.ok(/outgoingLight\+=blCol\*diffuseColor/.test(sh.fragmentShader));
+const key=m.customProgramCacheKey;c.Post.backlight(m,.7);assert.equal(m.customProgramCacheKey,key,"patched once");
+// on from Medium up, off (adds nothing) on Low and Potato, also after a change mid-match
+const on=sh.uniforms.blOn;for(const[gfx,want]of[[2,1],[3,0],[4,0],[0,1]]){S.gfx=gfx;c.Post.set(0);assert.equal(on.value,want,"gfx "+gfx)}});

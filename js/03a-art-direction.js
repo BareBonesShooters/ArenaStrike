@@ -454,6 +454,26 @@ const YardArt = (() => {
     if(lit.p.length){const m=lit.mesh(new T.MeshBasicMaterial({vertexColors:true,blending:T.AdditiveBlending,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));m.name="ruin-dress-glow";m.renderOrder=2;group.add(m)}
     return{boxes:placed.length,parts};
   }
+  // Gate flags on Medium and up: segmented cloth instead of a flat box, one mesh for both. The pole edge (fu.x = 0) stays put and a slow
+  // wave runs out to the free end; the clock stops under reduced motion (MapFx.U.motion). Looks only: no collision, no raycast.
+  function flags(group){
+    const plane=new T.PlaneGeometry(1,1,10,3).toNonIndexed(),cloth=new Batch(true);
+    for(const side of[-1,1])cloth.add(plane,mt(side*14+.7,6.06,-40,1.4,.8,1,0),C.brass,.9,1);
+    plane.dispose();
+    const mat=material(0xffffff);mat.vertexColors=true;mat.side=T.DoubleSide;
+    const m=cloth.mesh(mat),pos=m.geometry.attributes.position,fu=new Float32Array(pos.count*2);
+    for(let i=0;i<pos.count;i++){const x=pos.getX(i),right=x>0?1:0;fu[i*2]=(x-(right?14:-14))/1.4;fu[i*2+1]=right*2.3}
+    m.geometry.setAttribute('fu',new T.BufferAttribute(fu,2));
+    mat.onBeforeCompile=sh=>{sh.uniforms.flagT=Sky.u.time;sh.uniforms.flagM=MapFx.U.motion;
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 fu;uniform float flagT,flagM;').replace('#include <begin_vertex>',`#include <begin_vertex>
+float ft=flagT*flagM,fa=fu.x*5.5-ft*3.2+fu.y;
+transformed.z+=fu.x*(.11*sin(fa)+.035*sin(fu.x*11.-ft*5.1+fu.y*2.));
+transformed.y+=fu.x*.018*sin(fa*.8+1.)-fu.x*fu.x*.035;`);};
+    mat.customProgramCacheKey=()=>'flag';
+    Post.backlight(mat,.7);
+    // no receiveShadow: the shadow map holds the flat cloth, which would stripe the waving one
+    m.castShadow=true;m.userData.noAO=true;m.raycast=()=>{};m.name='gate-flags';group.add(m);
+  }
   function world(group,key,seed,opt={}) {
     const batch=new Batch(true),p=(shape,x,y,z,w,h,d,c,ry=0,rz=0)=>batch.add(U[shape],mt(x,y,z,w,h,d,ry,0,rz),c,.9,1);
     const rand=mkRng((seed^0x73a4e19)>>>0),th=THEMES[key],anim=[];
@@ -495,8 +515,9 @@ const YardArt = (() => {
         for(const side of[-1,1]){
           p("box",side*14,4.2,-40,2,.32,2,C.rust);
           p("cyl",side*14,5.4,-40,.12,2.2,.12,C.iron);
-          p("box",side*14+.7,6.06,-40,1.4,.8,.06,C.brass); // top just under the post top (level with it, the two faces flicker)
+          if(S.gfx>2)p("box",side*14+.7,6.06,-40,1.4,.8,.06,C.brass); // top just under the post top (level with it, the two faces flicker)
         }
+        if(S.gfx<=2)flags(group);
       }
     }
     if(batch.p.length){const m=batch.mesh(material(0xffffff));m.material.vertexColors=true;m.castShadow=true;m.receiveShadow=true;group.add(m);}

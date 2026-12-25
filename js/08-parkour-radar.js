@@ -257,7 +257,7 @@ let msg;
 if(showG)msg="Ghost race! Beat "+(+bt).toFixed(1)+"s";
 else if(race)msg="Time attack! Beat "+(+bt).toFixed(1)+"s";
 else if(bt!=null)msg="Best to beat: "+(+bt).toFixed(1)+"s";
-else msg=c.dj[0]?"Double jump ahead: press Space again in mid-air":"Reach the golden beacon";
+else msg=c.dj[0]?"Double jump ahead: "+kw("press Space","tap JUMP")+" again in mid-air":"Reach the golden beacon";
 flash(msg,2400)}
 function respawn(){
 const c=st.course,p=c.cps[st.cp];placePlayer({x:p.x,z:p.z},p.yaw,0);P.y=p.y+.05;P.gr=false;P.prot=.5;st.prog=p.ri}
@@ -305,7 +305,7 @@ flash(prev==null?("First clear! "+st.t.toFixed(1)+"s"):("New best! "+st.t.toFixe
 else flash("Finished in "+st.t.toFixed(1)+"s · Best "+(+prev).toFixed(1)+"s",2200);
 clearGhost();if(beat){pkVictory(prev,st.t);return}return endGame(true)}
 st.cp=i;p.got=true;p.b.material.color.setHex(0x4cff8a);p.b.material.opacity=.26;p.r.material.color.setHex(0x4cff8a);
-flash(c.dj[i]?"Double jump ahead: press Space again in mid-air":"Checkpoint "+(i+1)+" / "+c.cps.length,c.dj[i]?2400:1200);snd("pick");Fx.burst({x:p.x,y:p.y+.5,z:p.z},0x4cff8a,14,4,.08,3,10)}}
+flash(c.dj[i]?"Double jump ahead: "+kw("press Space","tap JUMP")+" again in mid-air":"Checkpoint "+(i+1)+" / "+c.cps.length,c.dj[i]?2400:1200);snd("pick");Fx.burst({x:p.x,y:p.y+.5,z:p.z},0x4cff8a,14,4,.08,3,10)}}
 for(const g of c.gems)if(!g.got&&Math.hypot(g.x-P.x,g.z-P.z)<1.1&&Math.abs(P.y+1-g.y)<1.6){
 g.got=true;st.gems++;g.m.visible=false;snd("pick");flash("Gem "+st.gems+" / "+c.gems.length,900);Fx.burst({x:g.x,y:g.y,z:g.z},0xffd24a,16,4,.07,2,10)}}
 

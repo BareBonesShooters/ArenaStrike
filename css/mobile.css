@@ -42,6 +42,7 @@ html.mobile-ui #toasts{top:calc(var(--mobile-top) + var(--mt));max-width:calc(10
 /* Room for two thumbs, the HUD and the iPhone home indicator. */
 html.mobile-ui body.playing,html.mobile-ui body.playing #gl,html.mobile-ui #tc,html.mobile-ui #tc *{touch-action:none}
 html.mobile-ui #rot{display:none!important}
+html.mobile-ui #tc{z-index:4}
 html.mobile-ui #tc{--tsl:var(--ml);--tsr:var(--mr);--tst:var(--mt);--tsb:var(--mb);--control:52px}
 html.mobile-ui #tc button{width:var(--control);height:var(--control);font-family:inherit;font-size:10px;letter-spacing:0}
 html.mobile-ui #tc button svg{width:19px;height:19px}
@@ -59,6 +60,8 @@ html.mobile-ui #tz{width:40%;height:58%}
 html.mobile-ui :is(#tps,#tsc,#tem,#tmp,#tpk1,#tpk2,#tri){width:44px!important;height:44px!important;top:var(--tst)}
 html.mobile-ui #tps{right:var(--tsr)}html.mobile-ui #tsc{right:calc(var(--tsr) + 50px)}html.mobile-ui #tem{right:calc(var(--tsr) + 100px)}html.mobile-ui #tmp{right:calc(var(--tsr) + 150px)}
 html.mobile-ui #tpk1,html.mobile-ui #tri{right:calc(var(--tsr) + 200px)}html.mobile-ui #tpk2{right:calc(var(--tsr) + 250px)}
+/* waves, tutorial, Gun Game: VIEW has no neighbour, so it takes the free slot and clears the wave panel */
+@media (orientation:landscape){html.mobile-ui #tc:not([data-m=parkour]):not([data-m=range]) #tpk2{right:calc(var(--tsr) + 200px)}}
 
 /* Custom battles: scrollable tools, a thumb-sized hotbar, and clear camera controls. */
 html.mobile-ui #custom-battle-ui{--cb-top:60px;--cb-bottom:101px}

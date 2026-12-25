@@ -98,7 +98,7 @@ function pkBodyMake(){
 pkBodyDrop();pkCamY=null;pkView=pkKnifeOn()?1:pkPref;pkCelOn=0;pkFw=0;const ps=I(eq().p)||PS[0];
 pkBody=mkHuman({body:ps.c,trim:ps.t,style:ps.sty});pkBody.userData.nar=true;
 pkBody.traverse(o=>{if(o.isMesh)o.castShadow=true});sc.add(pkBody);
-if(!pkTip){pkTip=1;toast("Parkour: press V to switch between third and first person")}}
+if(!pkTip){pkTip=1;toast("Parkour: "+kw("press V","tap VIEW")+" to switch between third and first person")}}
 function pkBodyFrame(dt){
 if(!pkBody)return;const u=pkBody.userData,st=PK.st,c=st.celeb||0;
 pkBody.visible=pkView===3&&P.dead<=0&&!P.em;pkBody.position.set(P.x,P.y,P.z);
@@ -367,7 +367,7 @@ txt("top",top);txt("sub",sub);hide("sub",!sub);
 hide("kc",!kc);if(kc){txt("kcn",kc[0]);txt("kct",kc[1]?"/ "+kc[1]:"");txt("kcs",kc[2]||"");hide("kcs",!kc[2])}
 rows.sort((a,b)=>b[1]-a[1]);
 {const top5=rows.slice(0,5),lk=top5.map(r=>r[0]+"|"+r[1]+"|"+(r[2]||"")).join("\n"),lb=el("lbd");if(lb._k!==lk){lb._k=lk;lb.innerHTML="<b>Top</b>"+top5.map((r,i)=>`<div class="${r[2]||""}"><span>${i+1}</span>${esc(r[0])}<em>${r[1]}</em></div>`).join("")}}
-if(mode==="tut"){const TS=[["move","Move","W A S D to move, Shift to sprint, mouse to look around"],["jump","Jump","Space to jump, Space again in the air to double jump. Run into a ledge to climb it"],["shoot","Shoot","Left click to fire, right click to aim"],["reload","Reload","Press R to reload. In the tutorial it works even with a full magazine"],["knife","Knife","Press 2 for the knife, 1 to go back to your gun"],["dance","Dance","Press 3 to dance"],["kill","Win the match","Defeat the easy bot 3 times. Keep moving, it is slow to react"]],ns=TS.find(x=>!tutF[x[0]]);
+if(mode==="tut"){const TS=[["move","Move",kw("W A S D to move, Shift to sprint, mouse to look around","Left stick to move, push it all the way to sprint, drag on the right to look")],["jump","Jump",kw("Space to jump, Space again","Tap JUMP, then tap again")+" in the air to double jump. Run into a ledge to climb it"],["shoot","Shoot",kw("Left click to fire, right click to aim","Tap FIRE to shoot, tap AIM to aim down sights")],["reload","Reload",kw("Press R","Tap RELOAD")+" to reload. In the tutorial it works even with a full magazine"],["knife","Knife",kw("Press 2 for the knife, 1 to go back to your gun","Tap KNIFE for the knife, tap GUN to go back to your gun")],["dance","Dance",kw("Press 3 to dance","Tap EMOTE and pick a dance")],["kill","Win the match","Defeat the easy bot 3 times. Keep moving, it is slow to react"]],ns=TS.find(x=>!tutF[x[0]]);
 hide("tut",false);const th=ns?`<small>Step ${TS.indexOf(ns)+1} of ${TS.length}</small><b>${ns[1]}</b><span>${ns[2]}</span>`:`<small>All steps done</small><b>Keep going</b><span>Finish the match to complete the tutorial</span>`,te=el("tut");if(te._k!==th){te._k=th;te.innerHTML=th}}else hide("tut",true);
 if(scoreOpen)renderScoreboard()}
 

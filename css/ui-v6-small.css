@@ -77,6 +77,7 @@ html.mobile-ui #topbar .tb-chip{min-height:44px}
 /* pad glyphs: the Enter tags on PLAY and Buy read A after a pad press (html.pad, set by js/10e-menu-nav.js) */
 html.pad .mc-key,html.pad .shp-key{font-size:0}
 html.pad .mc-key::after,html.pad .shp-key::after{content:"A";font-size:13px}
+html.mobile-ui:not(.pad) .mc-key,html.mobile-ui:not(.pad) .kbh{display:none}
 /* the focus ring stays visible after a pad press (a pad sends no key event, so :focus-visible may not match) */
 html.pad #topbar :focus,html.pad #lobby :focus,html.pad #pg :focus{outline:2px solid var(--ac);outline-offset:3px}
 /* the hint for left/right only shows while the picked mode has a difficulty row */
@@ -193,3 +194,28 @@ html.mobile-ui #lobby .lm{height:52px}
 }
 /* the sticky bar sits flush with the bottom of what the scroller shows (below the 12 px of padding the content ends with), so nothing of a control peeks out under it */
 .mc-act{bottom:calc(-1 * (var(--lpb) + var(--sab)))}
+
+/* ---------- tablets, phones and short windows: the stat tiles clear the sticky PLAY bar (one row each; label over value on a phone) ---------- */
+@media (max-width:1180px) and (min-height:501px),(max-height:759px) and (min-height:501px){
+.mc-tiles{margin-top:10px}
+.mt{display:flex;align-items:center;justify-content:space-between;gap:8px;height:42px;padding:0 12px}
+.mt .cap{min-width:0}
+.mt b{font-size:18px}
+.mc-body{padding-top:12px}
+#lobby .mc-body .opts{margin-top:10px}
+}
+@media (max-width:760px){
+.mt{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;height:46px;padding:0 8px}
+.mt .cap{max-width:100%;font-size:12px}
+.mt b{font-size:17px}
+}
+@media (min-width:761px) and (min-height:501px) and (max-height:759px){
+.mc-head{height:80px}
+.mc-tiles{margin-top:6px}
+#lobby .mc-body .opts{margin-top:6px}
+}
+/* 375 px wide and 700 px tall or more: the four difficulties fit in one row, which keeps the tiles above PLAY (shorter phones keep two by two, so no row peeks from under PLAY) */
+@media (min-width:375px) and (max-width:760px) and (min-height:700px){
+#lobby #sg-df{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:4px}
+#lobby #sg-df .b{padding:0;font-size:14px}
+}

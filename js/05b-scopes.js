@@ -130,7 +130,7 @@ function sway(dt,g,scoped,hold){
 const s=scopeOf(g),on=!!scoped&&s.pip&&VM.ads>.3;
 if(on&&hold&&br>0&&brOut<=0){if(!held)snd("ui",.15,.6);held=true;br-=dt;if(br<=0){brOut=2;held=false}}else{held=false;br=Math.min(3,br+dt*.75)}
 if(brOut>0)brOut-=dt;
-if(on&&!brTip){brTip=1;toast("Hold Shift to hold your breath and steady the scope")}
+if(on&&!brTip){brTip=1;toast(kw("Hold Shift to hold your breath and steady the scope","Tap CROUCH to steady the scope"))}
 const amp=on?Tune.n("scope.sway",.0042,0,.02)*(held?.12:1)*(brOut>0?2:1)*(1-.5*P.crouch)*(1+Math.min(1,Math.hypot(P.vx,P.vz)/4)):0;
 swT+=dt;const tx=(Math.sin(swT*.9)*.7+Math.sin(swT*2.3+1)*.3)*amp,ty=(Math.sin(swT*1.6+2)*.6+Math.cos(swT*.7)*.4)*amp*.8;
 swX+=(tx-swX)*Math.min(1,dt*6);swY+=(ty-swY)*Math.min(1,dt*6);

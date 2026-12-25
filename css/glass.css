@@ -71,7 +71,8 @@ body.lite .puc{-webkit-backdrop-filter:none!important;backdrop-filter:none!impor
 .srow>input[type=range]{flex:0 1 46%;min-width:120px}
 .srow>select,.srow>.seg,.srow>.b{flex:0 0 auto;max-width:56%}
 .scred{margin-top:10px;font-size:.78rem;color:var(--ink2,#b9c2d8)}
-.kb{display:inline-flex;align-items:center;justify-content:center;min-width:2.2em;padding:3px 8px;border-radius:7px;font-weight:700;font-size:.8rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-bottom-width:2px}
+/* html.kb (last input was a key) and #ps.kb (pause opened by key) are state flags, not keycaps */
+.kb:where(:not(html,#ps)){display:inline-flex;align-items:center;justify-content:center;min-width:2.2em;padding:3px 8px;border-radius:7px;font-weight:700;font-size:.8rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-bottom-width:2px}
 @media (max-width:520px){.srow{flex-wrap:wrap}.srow>input[type=range]{flex:1 1 100%}}
 
 
@@ -94,7 +95,7 @@ html.mobile-ui #puov .puc{background:linear-gradient(180deg,rgba(255,255,255,.11
 body.lite #puov .puw{-webkit-backdrop-filter:blur(18px) saturate(1.3) brightness(.84)!important;backdrop-filter:blur(18px) saturate(1.3) brightness(.84)!important;background:var(--g-sheen),rgba(18,26,46,.36)!important}
 body.lite #puov{background:radial-gradient(90% 80% at 50% 45%,rgba(6,10,22,.18),rgba(4,6,16,.5))}
 @media (prefers-reduced-transparency:reduce){#puov .puw{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(16,22,40,.96)!important}}
-#puov .puw .eyebrow{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--g-rim);border-top-color:var(--g-rim-top);box-shadow:var(--g-hi)}
+#puov .puw .eyebrow{display:inline-block;padding:4px 12px;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid var(--g-rim);border-top-color:var(--g-rim-top);box-shadow:var(--g-hi)}
 /* clear glass, not navy: light scrim so the world shows, white-tinted panel */
 #puov{background:radial-gradient(90% 80% at 50% 45%,rgba(6,10,22,.08),rgba(4,6,16,.42))}
 #puov .puw{background:var(--g-sheen),rgba(18,26,46,.36);border-color:rgba(255,255,255,.26);border-top-color:rgba(255,255,255,.5)}
@@ -220,7 +221,7 @@ body:not(.lite) #puov.out .puc{transition:transform .18s var(--ease-out),opacity
 body:not(.lite) #puov.out .puc:not(.sel){opacity:.35}
 body:not(.lite) #puov .puc.sel{transform:scale(1.04);border-color:var(--ac)}
 body:not(.lite) #puov .eyebrow.lvup{position:relative;display:inline-block;animation:lvpop .6s var(--spring) backwards}
-body:not(.lite) #puov .eyebrow.lvup::after{content:"";position:absolute;inset:-5px -12px;border-radius:99px;border:2px solid var(--ac);opacity:0;pointer-events:none;animation:lvring .6s var(--ease-out) forwards}
+body:not(.lite) #puov .eyebrow.lvup::after{content:"";position:absolute;inset:-5px -12px;border-radius:12px;border:2px solid var(--ac);opacity:0;pointer-events:none;animation:lvring .6s var(--ease-out) forwards}
 /* case opening: tiny anticipation on the reel, winner pulse */
 body:not(.lite) #reelbox .reelwrap{animation:reelin .16s var(--ease-out) backwards}
 body:not(.lite) .rc.win{position:relative;z-index:1;animation:rcwin .38s var(--spring) forwards}
