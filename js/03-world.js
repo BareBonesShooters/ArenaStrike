@@ -105,10 +105,10 @@ const OUTDOOR=["meadow","sunset","frost","neon","desert","autumn","toxic"];
 
 // ---------- world: sky ----------
 const Sky=(()=>{
-const u={cT:{value:new T.Color()},cM:{value:new T.Color()},cH:{value:new T.Color()},cc:{value:new T.Color()},sunDir:{value:new T.Vector3(0,1,0)},sunCol:{value:new T.Color()},stars:{value:0},cloud:{value:0},time:{value:0},cq:{value:2}};
+const u={cT:{value:new T.Color()},cM:{value:new T.Color()},cH:{value:new T.Color()},cc:{value:new T.Color()},sunDir:{value:new T.Vector3(0,1,0)},sunCol:{value:new T.Color()},stars:{value:0},cloud:{value:0},time:{value:0},cq:{value:2},tm:{value:0}};
 const m=new T.Mesh(new T.SphereGeometry(300,24,16),new T.ShaderMaterial({uniforms:u,side:T.BackSide,depthWrite:false,fog:false,
 vertexShader:"varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-fragmentShader:`varying vec3 vD;uniform vec3 cT,cM,cH,cc,sunDir,sunCol;uniform float stars,cloud,time,cq;
+fragmentShader:`varying vec3 vD;uniform vec3 cT,cM,cH,cc,sunDir,sunCol;uniform float stars,cloud,time,cq,tm;
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p,int o){float a=.5,s=0.;for(int i=0;i<4;i++){if(i>=o)break;s+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
@@ -125,8 +125,15 @@ vec3 cl=mix(cc*.6,cc*1.04,lit)+sunCol*.22*pow(sd,6.)*lit;
 col=mix(col,cl,cov*cloud*smoothstep(.012,.25,h)*.92);
 if(cq>1.5){float c2=fbm(d.xz/(h+.1)*.55+vec2(time*.006,17.),3);col=mix(col,cc,smoothstep(.6,.9,c2)*.18*cloud*smoothstep(.1,.5,h));}}
 if(stars>0.&&h>0.){vec2 uv=d.xz/(h+.12)*46.;float s=h21(floor(uv));float tw=.6+.4*sin(time*2.+s*60.);col+=step(.982,s)*stars*tw*(.35+.65*h21(floor(uv)+3.))*smoothstep(0.,.2,h);}
+// the output pass's ACES greys the sky: undo its fit above the horizon (tm is its exposure, 0 when the post chain is off), aiming at the soft
+// highlight roll-off and saturation the grade had before ACES. The horizon keeps matching the fogged ground; dark night skies are left alone,
+// and so is the sun with its glow (the inverse turns it into a yellow ring)
+if(tm>0.&&h>.02){vec3 dd=max(pow(max(col,0.),vec3(1./2.2))-.78,0.),rc=mix(col,pow(.78+.22*(1.-exp(-dd/.22)),vec3(2.2)),step(vec3(1e-4),dd));
+vec3 y=clamp(inverse(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602))*mix(vec3(dot(rc,vec3(.299,.587,.114))),rc,.8),0.,.95),a=1.-.983729*y,b=.0245786-.432951*y,c=-.000090537-.238081*y;
+vec3 x=max(inverse(mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777))*((sqrt(b*b-4.*a*c)-b)/(2.*a))*.6/tm,0.);
+x*=min(1.,1.04/max(max(x.r,x.g),max(x.b,1e-4)));col=mix(col,x,smoothstep(.02,.22,h)*smoothstep(.12,.3,dot(col,vec3(.299,.587,.114)))*(1.-smoothstep(.9,.997,sd)));}
 col+=(h21(gl_FragCoord.xy)-.5)/255.;
-gl_FragColor=vec4(col,1.);
+gl_FragColor=vec4(col,tm>0.?10.:1.); // alpha 10 marks the sky for the output pass (js/02b-post.js, uWh), which sets it back to 1
 #include <colorspace_fragment>
 }`}));
 m.renderOrder=-10;m.frustumCulled=false;sc.add(m);
@@ -146,6 +153,9 @@ g.strokeStyle="rgba(255,255,255,.35)";g.lineWidth=.14*k;g.setLineDash([1.4*k,1.2
 // plaza
 g.fillStyle=gr.edge;g.beginPath();g.arc(cx,cx,10.2*k,0,6.283);g.fill();g.fillStyle=gr.plaza;g.beginPath();g.arc(cx,cx,9.6*k,0,6.283);g.fill();
 g.strokeStyle="rgba(0,0,0,.09)";g.lineWidth=2;for(let i=-10;i<=10;i++){g.beginPath();g.moveTo(cx+i*k*1.2,cx-10*k);g.lineTo(cx+i*k*1.2,cx+10*k);g.stroke();g.beginPath();g.moveTo(cx-10*k,cx+i*k*1.2);g.lineTo(cx+10*k,cx+i*k*1.2);g.stroke()}}
+if(groundKind(key)==="sand"&&GROADS.length){ // no wind ripples on the roads and plaza (see GCALM)
+g.globalCompositeOperation="destination-out";g.strokeStyle=g.fillStyle="rgba(0,0,0,.25)";g.lineWidth=7.4*k;g.lineCap="butt";
+g.beginPath();for(const r of GROADS){const [a,b,c2,d,e,f]=r.map(v=>v*N);g.moveTo(a,b);g.quadraticCurveTo(c2,d,e,f)}g.stroke();g.beginPath();g.arc(N/2,N/2,10.2*k,0,6.283);g.fill();g.globalCompositeOperation="source-over"}
 if(neon){g.fillStyle=gr.plaza;g.beginPath();g.arc(N/2,N/2,10*k,0,6.283);g.fill();
 for(const [col,w,bl,step] of[["#00f0ff",3,14,4],["#ff2fd0",2,10,16]]){g.strokeStyle=col;g.lineWidth=w;g.shadowColor=col;g.shadowBlur=bl;
 for(let u=-H;u<=H;u+=step){const p=(u+H)*k;g.beginPath();g.moveTo(p,0);g.lineTo(p,N);g.stroke();g.beginPath();g.moveTo(0,p);g.lineTo(N,p);g.stroke()}}
@@ -175,8 +185,8 @@ for(let q=-1;q<2;q++)for(let r=-1;r<2;r++){const mx=gWrap(i+r,p),my=gWrap(j+q,p)
 return{edge:b-a,id}}
 // height at (u, v) in tiles
 function groundHeight(kind,u,v){
-if(kind==="sand"){ // wind ripples that bend and fade in patches, with grain
-const w=gNoise(u,v,4,1)*.9+gNoise(u,v,9,2)*.35,r=Math.sin(6.283185307179586*(2*u+8*v)+w*3);
+if(kind==="sand"){ // wind ripples that bend, fade and change direction in patches, with grain
+const w=gNoise(u,v,4,1)*.9+gNoise(u,v,9,2)*.35,d=Math.max(0,Math.min(1,.5+gNoise(u,v,3,6)*2.2)),r=Math.sin(6.283185307179586*(6*u+5*v)+w*3)*(1-d)+Math.sin(6.283185307179586*(7*v-3*u)+w*3)*d;
 return r*.6*(.3+.7*(gNoise(u,v,3,3)*.5+.5))+gNoise(u,v,64,4)*.14+gNoise(u,v,128,5)*.1}
 if(kind==="snow")return gNoise(u,v,6,11)*.45+gNoise(u,v,13,12)*.3+gNoise(u,v,32,13)*.1+gNoise(u,v,128,14)*.08; // soft drifts and grain
 if(kind==="stone"){const q=gNoise(u,v,48,24),f=gNoise(u,v,64,25); // speckle: small pits and pale chips
@@ -201,15 +211,21 @@ return GDET[kind]={map:tex(col),normalMap:tex(nrm)}} // cached for the session, 
 function groundRelease(){for(const d of Object.values(GDET)){d.map.dispose();d.normalMap.dispose()}}
 // hooks the detail into the ground material (after fogFx, which it chains); groundLook() then switches it with the quality level, also mid-match
 const GSTRENGTH={sand:.2,snow:.17,stone:.28,basalt:.4,soil:.28};
+// where the detail calms down: on sand, the roads and plaza (marked by paintGround in the painted ground's alpha, which an opaque material never shows);
+// on basalt, the bright red and orange patches, where cracks and pits read as dirt
+const GCALM={sand:"mix(.1,1.,smoothstep(.78,.97,diffuseColor.a))",basalt:"1.-.8*smoothstep(.03,.14,diffuseColor.r-max(diffuseColor.g,diffuseColor.b))"};
 function groundFx(mat,kind,size){
 if(!kind)return;
+groundDetail(kind); // built now, on every level: a rise in quality mid-match must not stop to make it
 const u={gdT:{value:null},gdR:{value:size/GTILE},gdK:{value:GSTRENGTH[kind]}};
 mat.userData.gd={kind,u};
 const prev=mat.onBeforeCompile,key=mat.customProgramCacheKey;
 mat.onBeforeCompile=(sh,r)=>{prev.call(mat,sh,r);
 Object.assign(sh.uniforms,u); // in every variant: three keeps the last compile's uniforms when it goes back to an earlier program
 if(mat.userData.gdOn)sh.fragmentShader=sh.fragmentShader.replace("#include <map_fragment>",`#include <map_fragment>
-diffuseColor.rgb*=1.+(texture2D(gdT,vMapUv*gdR).r+.7*texture2D(gdT,vMapUv*gdR*.277+vec2(.37,.61)).r-.853)*gdK;`).replace("void main","uniform sampler2D gdT;uniform float gdR,gdK;\nvoid main")};
+float gdS=${GCALM[kind]||"1."};
+diffuseColor.rgb*=1.+(texture2D(gdT,vMapUv*gdR).r+.7*texture2D(gdT,vMapUv*gdR*.277+vec2(.37,.61)).r-.853)*gdK*gdS;`).replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
+normal=normalize(mix(nonPerturbedNormal,normal,gdS));`).replace("void main","uniform sampler2D gdT;uniform float gdR,gdK;\nvoid main")};
 mat.customProgramCacheKey=()=>key.call(mat)+(mat.userData.gdOn?"gd":"")}
 function groundLook(){
 const m=WORLD.ground;if(!m||!m.userData.gd)return;
@@ -222,7 +238,7 @@ if(!!m.userData.gdOn!==on||m.normalMap!==nm){m.userData.gdOn=on;m.normalMap=nm;m
 // ---------- world: build ----------
 function disposeWorld(){
 groundRelease();
-const grp=WORLD.group;if(grp){sc.remove(grp);grp.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.dispose();m.dispose()})}})}
+const grp=WORLD.group;if(grp){sc.remove(grp);grp.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m.map)m.map.dispose();if(typeof Warm!=="undefined")Warm.after(()=>m.dispose());else m.dispose()})}})}
 if(typeof MapFx!=="undefined")MapFx.clear();WORLD.group=null;WORLD.ground=null;WORLD.lights=[];WORLD.dust=null;WORLD.dv=null;WORLD.flames=null;WORLD.zone=null;WORLD.course=null;WORLD.lvAnim=null;WORLD.halos=null;WORLD.spawns=[];WORLD.ceil=0;boxes=[]}
 
 // Low and Potato have no shadow map, so the shadows every wall, house and crate would cast are painted into the ground texture instead, along the same sun direction the real ones use.

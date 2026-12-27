@@ -209,9 +209,9 @@ html.mobile-ui .rsb,html.mobile-ui .qa .rsb{min-height:44px;min-width:88px}
 @keyframes lvpop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
 @keyframes lvring{0%{opacity:.7;transform:scale(.9)}100%{opacity:0;transform:scale(1.35)}}
 /* page / panel entrance */
-body:not(.lite) .ov.enter:not(#ps)>.gl,body:not(.lite) .ov.enter:not(#pg)>main>*,body:not(.lite) .enter .stg>*{animation:rise .24s var(--ease-out) backwards;animation-delay:min(calc(var(--i,0)*28ms),168ms)}
-body:not(.lite) .enter .stg>.it{animation-duration:.22s;animation-delay:min(calc(var(--i,0)*24ms),240ms)}
-body:not(.lite) #pg.enter>main{animation:vin .22s var(--ease-out) backwards}
+body:not(.lite) .ov.enter:not(#ps)>.gl,body:not(.lite) .ov.enter:not(#pg)>main>*,body:not(.lite) .enter .stg>*{animation:rise .16s var(--ease-out) backwards;animation-delay:min(calc(var(--i,0)*16ms),40ms)}
+body:not(.lite) .enter .stg>.it{animation-duration:.15s;animation-delay:min(calc(var(--i,0)*10ms),50ms)}
+body:not(.lite) #pg.enter>main{animation:vin .16s var(--ease-out) backwards}
 /* toast + kill feed: short in, shorter out, same edge */
 .toast{animation:tin .2s var(--ease-out) backwards;transition:opacity .14s ease-out,transform .14s ease-out}
 /* power-up pick: fade in, chosen card lifts, rest dim, overlay fades; logic never waits on it */

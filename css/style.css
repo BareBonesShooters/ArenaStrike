@@ -506,8 +506,8 @@ body.touch .sec{margin-bottom:10px}}
 .th::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 38%,rgba(255,255,255,.2) 50%,transparent 62%);transform:translateX(-130%);transition:transform .8s var(--ease)}@media (hover:hover) and (pointer:fine){.it:hover .th::after,.th:hover::after{transform:translateX(130%)}}
 @media (prefers-reduced-motion:no-preference){
 .it{transition:transform .25s var(--spring),box-shadow .25s var(--ease)}@media (hover:hover) and (pointer:fine){.it:hover{transform:translateY(-3px)}}
-#pgb>*{animation:rise .5s var(--spring) both}
-#pgb>*:nth-child(2){animation-delay:40ms}#pgb>*:nth-child(3){animation-delay:80ms}#pgb>*:nth-child(4){animation-delay:120ms}#pgb>*:nth-child(5){animation-delay:160ms}#pgb>*:nth-child(n+6){animation-delay:200ms}
+#pgb>*{animation:rise .18s var(--spring) both}
+#pgb>*:nth-child(n+2){animation-delay:20ms}
 #pgb.still>*{animation:none}
 .b.p{background-size:200% 100%}@media (hover:hover) and (pointer:fine){.b.p:hover{filter:brightness(1.1)}}
 .b:active{transform:scale(.97)}

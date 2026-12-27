@@ -30,7 +30,7 @@ if (noWebGL2()) {
   showMessage("The game needs WebGL 2, which this browser or graphics chip doesn't support. Try an up-to-date Chrome, Edge, Firefox or Safari, or another device.");
 } else {
   // every canvas the game paints holds colours, so canvas textures default to sRGB (the renderer converts them to linear light);
-  // a texture that holds data instead (the grass detail multiplier) sets NoColorSpace itself
+  // a texture that holds data instead (the ground detail textures) sets NoColorSpace itself
   class CanvasTexture extends THREE_NS.CanvasTexture { constructor(...a) { super(...a); this.colorSpace = THREE_NS.SRGBColorSpace; } }
   // additive glows (halos, sparks, auras, mist sprites) were tuned when blending happened in sRGB. Added in linear light, a faint glow at
   // opacity .18 comes out of the sRGB output step at about .46, so soft halos turned into bright patches that looked like light from nowhere.

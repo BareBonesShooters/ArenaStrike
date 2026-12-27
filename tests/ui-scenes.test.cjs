@@ -26,7 +26,7 @@ test("the lobby grid is not stretched to the window height (its padding-bottom m
   assert.match(css, /\.lb\{[^}]*align-self:flex-start/);
 });
 test("the quest and pass row sits a gap under the mode card on tablets", () => {
-  assert.match(css, /\.lb\{grid-template-columns:280px minmax\(0,1fr\);column-gap:24px;row-gap:16px\}/);
+  assert.match(css, /\.lb\{grid-template-columns:232px minmax\(0,1fr\);column-gap:14px;row-gap:10px\}/);
 });
 test("shop chips keep their labels and wrap on tablets", () => {
   assert.match(css, /\.shp-cats,\.shp-flt\{flex-wrap:wrap/);

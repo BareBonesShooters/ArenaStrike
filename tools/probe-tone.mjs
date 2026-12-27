@@ -3,7 +3,8 @@
 // and of the two glow maps on High too.
 //   node tools/probe-tone.mjs            pictures to docs/graphics/after/, exits 1 if a map's mean luminance is more than 10% off the baseline,
 //                                        or a glow sample has lost saturation (a mean cannot see neon turning white)
-//   node tools/probe-tone.mjs --before   pictures to docs/graphics/before/ and a new baseline in docs/graphics/tone-before.json
+//   node tools/probe-tone.mjs --before   pictures to docs/graphics/before/, nothing compared; the baseline is left alone
+//   node tools/probe-tone.mjs --before --new-baseline   the same, and overwrites the committed baseline docs/graphics/tone-before.json
 // The pictures are for looking at and are not committed; the baseline is.
 import fs from "node:fs";
 import path from "node:path";
@@ -17,7 +18,8 @@ const GLOWS = {
   "lv:swamp@ultra": [.35, .74], "lv:swamp@high": [.412, .544], "lv:swamp@medium": [.81, .7], // barrel cap, glow ball, toxic pool
 };
 const GLOW_DROP = 0.08; // most saturation, 0..1, a sample may lose
-const before = process.argv.includes("--before");
+const before = process.argv.includes("--before"), newBaseline = process.argv.includes("--new-baseline");
+if (newBaseline && !before) { console.error("tone: --new-baseline needs --before"); process.exit(2); }
 const dir = path.join(ROOT, "docs/graphics", before ? "before" : "after");
 const baseFile = path.join(ROOT, "docs/graphics/tone-before.json");
 const base = before ? {} : JSON.parse(fs.readFileSync(baseFile, "utf8"));
@@ -73,6 +75,6 @@ for (const [tier, list] of [[0, maps], [1, ["neon", "lv:swamp"]], [2, maps]]) {
     if (game.errors.length) { console.log(game.errors.join("\n")); misses.push("page errors at " + TIER_NAMES[tier]); }
   } finally { await game.close(); }
 }
-if (before) fs.writeFileSync(baseFile, JSON.stringify(got, null, 1) + "\n");
-console.log(misses.length ? `tone: ${misses.length} failed: ${misses.join(", ")}` : before ? "tone: baseline written" : "tone: brightness within 10%, glow colour kept");
+if (newBaseline) fs.writeFileSync(baseFile, JSON.stringify(got, null, 1) + "\n");
+console.log(misses.length ? `tone: ${misses.length} failed: ${misses.join(", ")}` : newBaseline ? "tone: baseline written" : before ? "tone: pictures taken, baseline not touched (add --new-baseline to overwrite it)" : "tone: brightness within 10%, glow colour kept");
 process.exit(misses.length ? 1 : 0);

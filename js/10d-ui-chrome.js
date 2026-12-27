@@ -27,6 +27,7 @@ if(!nav||!navw||!more||!menu||!prof||!pop)return false;
 menu.inert=true;pop.inert=true;
 for(const b of bar.querySelectorAll(".tb-tab"))if(!b.hasAttribute("aria-label"))b.setAttribute("aria-label",b.textContent.trim()); // the label can be hidden on small screens
 nav.addEventListener("scroll",queueFade,{passive:true});
+addEventListener("touchstart",()=>{},{passive:true}); // iOS shows :active (the press response) only when a touch listener exists
 ready=true;return true}
 
 // ---- which tab is current ----
@@ -46,8 +47,8 @@ const nr=nav.getBoundingClientRect(),r=el.getBoundingClientRect();
 if(!r.width)return; // the bar is not displayed
 const jump=snap||ink.classList.contains("off");
 if(jump)ink.classList.add("still");
-ink.style.setProperty("--x",(r.left-nr.left+nav.scrollLeft+10).toFixed(1)+"px");
-ink.style.setProperty("--s",(Math.max(8,r.width-20)/100).toFixed(4));
+ink.style.setProperty("--x",(r.left-nr.left+nav.scrollLeft).toFixed(1)+"px"); // the whole tab: the tint fills it and the underline is inset (css/ui-v6.css .ink)
+ink.style.setProperty("--s",(Math.max(8,r.width)/100).toFixed(4));
 ink.classList.remove("off");
 if(jump){void ink.offsetWidth;ink.classList.remove("still")}}
 let curTab=null;

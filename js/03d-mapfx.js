@@ -156,7 +156,9 @@ const n=patches.length,m=new T.InstancedMesh(geo,mat,n),a=m.instanceMatrix.array
 for(let i=0;i<n;i++){const p=patches[i],c=Math.cos(p.ry||0),s=Math.sin(p.ry||0),b=i*16;
 a[b]=c*p.w;a[b+1]=0;a[b+2]=-s*p.w;a[b+3]=0;a[b+4]=0;a[b+5]=1;a[b+6]=0;a[b+7]=0;a[b+8]=s*p.d;a[b+9]=0;a[b+10]=c*p.d;a[b+11]=0;a[b+12]=p.x;a[b+13]=y;a[b+14]=p.z;a[b+15]=1}
 if(m.instanceMatrix)m.instanceMatrix.needsUpdate=true;
-m.frustumCulled=false;reg(o.name||"liquid",m);grp.add(m);return m}
+m.frustumCulled=false;reg(o.name||"liquid",m);grp.add(m);
+if(sheen)m.onBeforeRender=()=>{uniforms.uSheen.value=tierOk(2)?sheen:0}; // no wet sheen after a drop to Low mid-match
+return m}
 // streaks: wind-blown sand (or any ground haze) as ONE InstancedMesh of thin standing sheets, one instance per sheet; Medium and up.
 // o={name,count,len,y0,y1,col,alpha,speed,dir,seed,box}: each sheet is len metres long (varied), lies along the wind direction dir, and fills part of y0..y1 (top at most 0.9 m, below head height).
 // The streak pattern scrolls along each sheet in the fragment shader (Sky.u.time*speed*uMotion), so nothing is rewritten on the CPU. Alpha is capped at .4 and every sheet fades out within 4 m of the camera.

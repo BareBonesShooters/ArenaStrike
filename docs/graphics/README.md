@@ -50,11 +50,10 @@ Brightness against the pictures from before tone mapping: all maps within 10% (l
 
 ## Known limits
 
-- Bright skies are a bit paler than before, and sunset and autumn ground a bit yellower on Medium.
-- The backlight ignores shadows, so grass or vines in shade also warm up when seen toward the sun. It is faint on maps with a high sun.
+- ACES tone mapping still shifts some colours a little from before: frost windows are creamier, and name tags and reticles are a shade greyer on Ultra High and High.
+- The backlight is faint, and the gate flags (which receive no shadow) glow in shade too.
 - The waving flags cast the shadow of a flat flag.
-- After switching down to Low during a match, flags stay cloth and the bog keeps its sheen (both frozen) until the next map is built.
-- On desktop, pop-up messages can still cover the wave panel for a moment.
+- Raising quality during a match can still pause for a moment while the new shaders compile.
 
 ## What wasn't checked
 

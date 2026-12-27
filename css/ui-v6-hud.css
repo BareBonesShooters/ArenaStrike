@@ -343,6 +343,13 @@ body.lite .dn.hs.go2{animation-name:hud-fade2}
 #hp,#xpfill,#bossbar .bf,#hm,#dmg,#rlr,#lhv,.kf,#cross,#cross i,#cross u,#tc button,#tj,#tj b{transition:none}
 }
 
+/* ---------- desktop, in a match: toasts start below the wave panel, and below the boss bar while there is one (three at most then, so none reaches the crosshair) ---------- */
+html:not(.mobile-ui) body.playing #toasts{top:calc(80px + env(safe-area-inset-top,0px))}
+html:not(.mobile-ui) body.playing:has(#kc:not(.hid)) #toasts{top:calc(108px + env(safe-area-inset-top,0px))} /* Gun Game's counter */
+html:not(.mobile-ui) body.playing:has(#tut:not(.hid)) #toasts{top:calc(200px + env(safe-area-inset-top,0px))} /* the tutorial card */
+html:not(.mobile-ui) body.playing:has(#bossbar[style*="block"]) #toasts{top:calc(156px + env(safe-area-inset-top,0px))}
+html:not(.mobile-ui) body.playing:has(#bossbar[style*="block"]) #toasts .toast:nth-last-child(n+4){display:none}
+
 /* ---------- phones and tablets, in a match: toasts start below the health row and the buttons, two at most (the range weapon picker fills the top, so there they sit under the crosshair) ---------- */
 html.mobile-ui body.playing #toasts{top:calc(var(--mt) + 100px)}
 @media (orientation:portrait){html.mobile-ui body.playing #toasts{top:calc(var(--mt) + 264px)}}

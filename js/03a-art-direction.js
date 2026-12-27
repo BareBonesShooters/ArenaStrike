@@ -455,7 +455,7 @@ const YardArt = (() => {
     return{boxes:placed.length,parts};
   }
   // Gate flags on Medium and up: segmented cloth instead of a flat box, one mesh for both. The pole edge (fu.x = 0) stays put and a slow
-  // wave runs out to the free end; the clock stops under reduced motion (MapFx.U.motion). Looks only: no collision, no raycast.
+  // wave runs out to the free end; it stops only under reduced motion (MapFx.U.jit), so cloth still waves after a drop to Low mid-match. Looks only: no collision, no raycast.
   function flags(group){
     const plane=new T.PlaneGeometry(1,1,10,3).toNonIndexed(),cloth=new Batch(true);
     for(const side of[-1,1])cloth.add(plane,mt(side*14+.7,6.06,-40,1.4,.8,1,0),C.brass,.9,1);
@@ -464,7 +464,7 @@ const YardArt = (() => {
     const m=cloth.mesh(mat),pos=m.geometry.attributes.position,fu=new Float32Array(pos.count*2);
     for(let i=0;i<pos.count;i++){const x=pos.getX(i),right=x>0?1:0;fu[i*2]=(x-(right?14:-14))/1.4;fu[i*2+1]=right*2.3}
     m.geometry.setAttribute('fu',new T.BufferAttribute(fu,2));
-    mat.onBeforeCompile=sh=>{sh.uniforms.flagT=Sky.u.time;sh.uniforms.flagM=MapFx.U.motion;
+    mat.onBeforeCompile=sh=>{sh.uniforms.flagT=Sky.u.time;sh.uniforms.flagM=MapFx.U.jit;
       sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 fu;uniform float flagT,flagM;').replace('#include <begin_vertex>',`#include <begin_vertex>
 float ft=flagT*flagM,fa=fu.x*5.5-ft*3.2+fu.y;
 transformed.z+=fu.x*(.11*sin(fa)+.035*sin(fu.x*11.-ft*5.1+fu.y*2.));

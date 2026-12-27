@@ -18,22 +18,24 @@ const LV=[null,
 const ACES_EXP=.88,ACES_TOE=.008,HI_SAT=.24;
 // The output pass, patched around its ACES call:
 //  - uToe: ACES's toe crushes shadows to black, so linear values under 0.2 get a small offset first and night maps stay readable
+//  - uWh: with an HDR buffer, near-white neutrals (name tags, reticles, snow) take the same roll-off so white stays white.
+//    Not the sky (it writes alpha 10): there the roll-off turns the sun's soft glow into a flat disc with a hard edge
 //  - ACES also bleaches bright saturated colour towards white (neon strips turned ice-white, toxic glow pale). Pixels that are both bright and
 //    saturated (light sources, and their clipped 8-bit form on Medium) therefore keep their hue: per-channel roll-off above 0.78 on display values,
 //    as the grade did before ACES. Whites, skies and ordinary surfaces are unsaturated or dim enough to stay on ACES.
 const ACES_CALL="gl_FragColor.rgb = ACESFilmicToneMapping( gl_FragColor.rgb );";
 const ACES_PATCH=`{vec3 x=gl_FragColor.rgb;float m=max(x.r,max(x.g,x.b)),n=min(x.r,min(x.g,x.b));
-float w=smoothstep(.55,.72,(m-n)/max(m,1e-4))*smoothstep(.6,.95,m);
+float s=(m-n)/max(m,1e-4),w=max(smoothstep(.55,.72,s)*smoothstep(.6,.95,m),uWh*step(gl_FragColor.a,5.)*smoothstep(.85,1.,m)*(1.-smoothstep(.1,.3,s)));
 vec3 d=max(sRGBTransferOETF(vec4(x,1.)).rgb-.78,0.),r=pow((.78+.22*(1.-exp(-d/.22)))*.9478672986+.0521327014,vec3(2.4));
 x+=uToe*(1.-smoothstep(0.,.2,x));
-gl_FragColor.rgb=mix(ACESFilmicToneMapping(x),mix(gl_FragColor.rgb,r,step(vec3(1e-4),d)),w);}`;
+gl_FragColor.rgb=mix(ACESFilmicToneMapping(x),mix(gl_FragColor.rgb,r,step(vec3(1e-4),d)),w);gl_FragColor.a=1.;}`;
 const GradeShader={
 uniforms:{tDiffuse:{value:null},uExp:{value:1},uSat:{value:1.25},uCon:{value:1},uLift:{value:new T.Vector3(.012,.02,.045)},uGain:{value:new T.Vector3(1.03,1.01,.97)},uVig:{value:.28},uHi:{value:1},uHiSat:{value:HI_SAT},uCB:{value:new T.Matrix3()},uCBon:{value:0}},
 vertexShader:"varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
 fragmentShader:`uniform sampler2D tDiffuse;uniform float uExp,uSat,uCon,uVig,uHi,uHiSat,uCBon;uniform vec3 uLift,uGain;uniform mat3 uCB;varying vec2 vUv;
 void main(){vec4 t=texture2D(tDiffuse,vUv);vec3 c=max(t.rgb*uExp,0.);
 // without an HDR buffer the picture is clipped at 1.0 before tone mapping, which puts white below white: lift the highlights back (uHi is 1 otherwise)
-c*=mix(1.,uHi,smoothstep(.45,.95/uHi,max(c.r,max(c.g,c.b))));
+c*=mix(1.,uHi,smoothstep(.74,.95/uHi,max(c.r,max(c.g,c.b))));
 float l=dot(c,vec3(.299,.587,.114)),mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));
 c=mix(vec3(l),c,uSat*(1.+uHiSat*smoothstep(.4,.8,l)*(1.-smoothstep(.9,.97,mx)*smoothstep(.35,.55,mx-mn)))+(1.-(mx-mn))*.12);
 c=clamp((c-.5)*uCon+.5,0.,1.);
@@ -73,16 +75,16 @@ bloom=new T.UnrealBloomPass(new T.Vector2(w*bs,h*bs),b[0],b[1]*Tune.n("gfx.bloom
 const bset=bloom.setSize.bind(bloom);bloom.setSize=(x,y)=>bset(Math.max(1,Math.round(x/rd.getPixelRatio()*bs)),Math.max(1,Math.round(y/rd.getPixelRatio()*bs)));cmp.addPass(bloom)}
 // ACES tone mapping and linear light to the screen's sRGB, both applied by the output pass; the grade and anti-aliasing then work on display values
 // (scene materials drawn into the buffers are not tone mapped, so this happens once)
-rd.toneMapping=T.ACESFilmicToneMapping;const op=new T.OutputPass(),om=op.material;om.uniforms.uToe={value:ACES_TOE};
-om.fragmentShader=om.fragmentShader.replace(ACES_CALL,ACES_PATCH).replace("void main","uniform float uToe;void main");cmp.addPass(op);
+rd.toneMapping=T.ACESFilmicToneMapping;const op=new T.OutputPass(),om=op.material;om.uniforms.uToe={value:ACES_TOE};om.uniforms.uWh={value:hdr?1:0};
+om.fragmentShader=om.fragmentShader.replace(ACES_CALL,ACES_PATCH).replace("void main","uniform float uWh;uniform float uToe;void main");cmp.addPass(op);
 grade=new T.ShaderPass(GradeShader);cmp.addPass(grade);
 if(L.aa==="smaa"&&T.SMAAPass){aa=new T.SMAAPass()}else{aa=new T.ShaderPass(T.FXAAShader);aa.material.uniforms.resolution.value.set(1/(w*pr),1/(h*pr))}
 cmp.addPass(aa)}
-function dispose(){hdrOn=false;glowGain();rd.toneMapping=T.NoToneMapping;rd.toneMappingExposure=1;if(!cmp)return;try{for(const p of cmp.passes){if(p.dispose)p.dispose()}cmp.renderTarget1.dispose();cmp.renderTarget2.dispose()}catch(e){}cmp=null;rp=ao=vmp=bloom=grade=aa=null}
+function dispose(){hdrOn=false;glowGain();if(typeof Sky!=="undefined")Sky.u.tm.value=0;rd.toneMapping=T.NoToneMapping;rd.toneMappingExposure=1;if(!cmp)return;try{for(const p of cmp.passes){if(p.dispose)p.dispose()}cmp.renderTarget1.dispose();cmp.renderTarget2.dispose()}catch(e){}cmp=null;rp=ao=vmp=bloom=grade=aa=null}
 // per-level colour: night and fog levels get less saturation boost so they stay moody, bright ones get more punch
 function look(){if(!grade)return;const th=THEMES[WORLD.theme]||{},n=th.night||0,g=th.grade||{},u=grade.uniforms;
 u.uSat.value=satB=g.sat!=null?g.sat:1.25-n*.1;u.uCon.value=g.con!=null?g.con:1;u.uExp.value=g.exp!=null?g.exp:1+n*.05;u.uVig.value=g.vig!=null?g.vig:.26+n*.1;
-const e=g.aces!=null?g.aces:ACES_EXP;rd.toneMappingExposure=e;u.uHi.value=hdrOn?1:Math.max(1,.95/acesWhite(e));
+const e=g.aces!=null?g.aces:ACES_EXP;rd.toneMappingExposure=e;if(typeof Sky!=="undefined")Sky.u.tm.value=e;u.uHi.value=hdrOn?1:Math.max(1,.95/acesWhite(e));
 u.uHiSat.value=hdrOn?HI_SAT:HI_SAT/2;
 if(bloom){bloom.strength=LV[lvl].bloom[0]*Tune.n("gfx.bloomK",.55,.1,2)*(g.bloom!=null?g.bloom:1+n*.35);
 // sunlit sand and snow go past 1.0 by themselves, so bright-ground themes raise the threshold (light sources are pushed far enough to still clear it)
@@ -112,12 +114,13 @@ m.onBeforeCompile=sh=>{if(prev)prev(sh);sh.uniforms.rimK=RIM.k;sh.uniforms.rimC=
 sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vRimN;varying vec3 vRimV;").replace("#include <project_vertex>","#include <project_vertex>\nvRimN=normalize(transformedNormal);vRimV=-mvPosition.xyz;");
 sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vRimN;varying vec3 vRimV;uniform float rimK;uniform vec3 rimC;").replace("#include <envmap_fragment>","#include <envmap_fragment>\nfloat rimF=pow(1.-clamp(dot(normalize(vRimN),normalize(vRimV)),0.,1.),2.6);outgoingLight+=rimC*rimF*rimK*(.35+.65*diffuseColor.rgb);")};
 const ck=m.customProgramCacheKey;m.customProgramCacheKey=()=>(ck?ck.call(m):"")+"rim";m.needsUpdate=true}});return g},
-// thin things (grass, vines, flags) let the sun through: seen against it they pick up the sun's colour times their own (a Lambert material, patched once)
+// thin things (grass, vines, flags) let the sun through: seen against it they pick up the sun's colour times their own (a Lambert material, patched once).
+// The sun is taken lower than it is, so the glow shows at eye level; in shadow there is none (where the mesh receives shadows)
 backlight(m,strength){if(m.userData.backlight)return m;m.userData.backlight=1;const prev=m.onBeforeCompile,ck=m.customProgramCacheKey,k={value:strength};
 // three's default key is the hook's own source, which would read the same for every patched material, so then the earlier hook's source is the base
 const own=ck&&!(T.Material&&ck===T.Material.prototype.customProgramCacheKey);
 m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);Object.assign(sh.uniforms,{blDir:Sky.u.sunDir,blCol:Sky.u.sunCol,blK:k,blOn:BACK});
-sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 blDir,blCol;uniform float blK,blOn;").replace("#include <envmap_fragment>","#include <envmap_fragment>\noutgoingLight+=blCol*diffuseColor.rgb*blK*blOn*pow(max(dot(-normalize(vViewPosition),normalize((viewMatrix*vec4(blDir,0.)).xyz)),0.),2.);")};
+sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec3 blDir,blCol;uniform float blK,blOn;").replace("#include <envmap_fragment>","#include <envmap_fragment>\noutgoingLight+=blCol*diffuseColor.rgb*blK*blOn*pow(max(dot(-normalize(vViewPosition),normalize((viewMatrix*vec4(blDir*vec3(1.,.3,1.),0.)).xyz)),0.),2.)*getShadowMask();").replace("#include <shadowmap_pars_fragment>","#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>")};
 m.customProgramCacheKey=()=>(own?ck.call(m):String(prev))+"bl";m.needsUpdate=true;return m}}})();
 const C_W=new T.Color(1,1,1),C_T=new T.Color();
 addEventListener("resize",()=>Post.size());

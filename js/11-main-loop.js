@@ -103,10 +103,12 @@ if(!vm)s.traverse(o=>{if(!o.visible){o.visible=true;hid.push(o)}});
 const post=typeof Post==="object"&&Post.on; // only touch the render target in Post mode: setRenderTarget() re-applies the viewport, which shifted Potato's reduced-resolution frame
 try{if(post){rd.setRenderTarget(WRT||(WRT=new T.WebGLRenderTarget(1,1)));L.push(rd.compileAsync(s,c));if(vm){rd.setRenderTarget(null);L.push(rd.compileAsync(s,c))}}
 else L.push(rd.compileAsync(s,c))}catch(e){}finally{if(post)rd.setRenderTarget(prev);hid.forEach(o=>o.visible=false)}return L}
-const Warm=(()=>{let busy=0,since=0,gen=0;return{
+const Warm=(()=>{let busy=0,since=0,gen=0,waiting=0,linked=Promise.resolve();return{
 kick(){if(typeof rd.compileAsync!=="function"||GLCtx.lost)return;const g=++gen;busy=1;since=performance.now();
 const L=warmFor(sc,cam,0);try{if(VM.scene&&VM.cam)L.push(...warmFor(VM.scene,VM.cam,1))}catch(e){}
-Promise.all(L).catch(()=>{}).finally(()=>{if(g===gen)busy=0})},
+const p=Promise.all(L).catch(()=>{}).finally(()=>{if(g===gen)busy=0});waiting++;linked=Promise.all([linked,p]).finally(()=>waiting--)},
+// runs fn once every build so far has finished linking: disposing a material whose program is still linking raises a GL error (1281)
+after(fn){if(waiting)linked.then(fn);else fn()},
 get busy(){if(busy&&performance.now()-since>Tune.n("warm.maxMs",1500,200,5000))busy=0;return!!busy},
 get gen(){return gen}}})(); // gen: counts world builds (buildWorld calls kick), so the shadow cadence can redraw the shadow map on the first frame of a new world
 // Service worker (sw.js): once the game is playable, tell it to start filling its offline cache (it never starts earlier, so the first visit is not slowed), and show
