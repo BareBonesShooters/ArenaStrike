@@ -62,6 +62,7 @@
 <link rel="modulepreload" href="vendor/three-0.187.0/addons/shaders/FXAAShader.js">
 <link rel="preload" as="script" href="js/00c-perf-policy.js">
 <link rel="preload" as="script" href="js/01-core.js">
+<link rel="preload" as="script" href="js/02c-sfxsynth.js">
 <link rel="preload" as="script" href="js/02-render-audio.js">
 <link rel="preload" as="script" href="js/02b-post.js">
 <link rel="preload" as="script" href="js/02c-light.js">
@@ -228,7 +229,8 @@
 <div class="sf"><span>Aim down sights</span><div class="pseg" role="group" aria-label="Aim down sights mode"><button type="button" data-a="ads" data-v="toggle">Toggle</button><button type="button" data-a="ads" data-v="hold">Hold</button></div></div></section>
 <section class="pgrp g2" id="ps-pan-audio" role="tabpanel" aria-labelledby="ps-tab-audio" hidden><h3 class="sr">Audio</h3>
 <label class="sf"><span>Volume<em data-sv="vol"></em></span><input type="range" min="0" max="1" step=".05" data-i="vol" aria-label="Volume"></label>
-<label class="sf"><span>Music<em data-sv="mvol"></em></span><input type="range" min="0" max="1" step=".05" data-i="mvol" aria-label="Music volume"></label></section>
+<label class="sf"><span>Music<em data-sv="mvol"></em></span><input type="range" min="0" max="1" step=".05" data-i="mvol" aria-label="Music volume"></label>
+<label class="sf"><span>Effects<em data-sv="evol"></em></span><input type="range" min="0" max="1" step=".05" data-i="evol" aria-label="Effects volume"></label></section>
 <section class="pgrp inl" id="ps-pan-display" role="tabpanel" aria-labelledby="ps-tab-display" hidden><h3 class="sr">Display</h3>
 <label class="sf"><span>Graphics</span><select data-i="gfx" aria-label="Graphics quality"><option value="auto">Auto</option><option value="0">Ultra High</option><option value="1">High</option><option value="2">Medium</option><option value="3">Low</option><option value="4">Potato</option></select></label></section>
 </div>
@@ -250,6 +252,7 @@
 <!-- the game scripts below are loaded in this order by js/00b-boot.js once Three.js (an ES module) is ready -->
 <script type="text/x-deferred" data-src="js/00c-perf-policy.js"></script>
 <script type="text/x-deferred" data-src="js/01-core.js"></script>
+<script type="text/x-deferred" data-src="js/02c-sfxsynth.js"></script>
 <script type="text/x-deferred" data-src="js/02-render-audio.js"></script>
 <script type="text/x-deferred" data-src="js/02b-post.js"></script>
 <script type="text/x-deferred" data-src="js/02c-light.js"></script>

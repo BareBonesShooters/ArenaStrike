@@ -131,11 +131,11 @@ if(!Array.isArray(msg.a)||!Array.isArray(msg.b))return;
 const a=new T.Vector3(+msg.a[0]||0,+msg.a[1]||0,+msg.a[2]||0),b=new T.Vector3(+msg.b[0]||0,+msg.b[1]||0,+msg.b[2]||0);
 Fx.tracer(a,b,0xffee99,.022);Fx.burst(b,0xffe9a0,3,3.5,.05,1.2,12);
 const r=PT.remotes.get(src);if(r){setMuzzle(r.g,true);r.mz=.06;r.shoot=.4;r.g.userData.kick=1}
-gunSnd((typeof msg.w==="string"&&GB(msg.w))||G[0],"fire",clamp(1-Math.hypot(a.x-P.x,a.z-P.z)/70,.08,.6));return}
+const gun=(typeof msg.w==="string"&&GB(msg.w))||G[0];sndPlaced(a.x,a.y,a.z,.6,1,70,(v,rt)=>gunSnd(gun,"fire",v,0,rt));return} // placed like a bot's shot
 if(msg.t==="win"){if(state==="over")return;PT.winner=msg.name||"Another player";endGame(tm()?msg.team===PT.team:false);return}
 if(msg.t==="bye"){removeRemote(msg.id||src);return}}
 function leave(){wipeRemotes();PT.on=false;PT.online=false;PT.host=false;PT.coop=false;PT.me=null;lastBy=null}
-return{board,targets,shoot,stab,sendFx,frame,hud,startSolo,startOnline,onNet,leave,wipe:wipeRemotes,tryHitRemote:()=>false,wipeRemotes,applyDmg,die,botKilled,spawnSpot}})();
+return{friendly,board,targets,shoot,stab,sendFx,frame,hud,startSolo,startOnline,onNet,leave,wipe:wipeRemotes,tryHitRemote:()=>false,wipeRemotes,applyDmg,die,botKilled,spawnSpot}})();
 
 const Net=(()=>{
 let peer=null,conns=new Map(),pid="",rosterList=[],mode="ffa",bots=5,diff="medium",ready=false,lastStart=null,leaving=false,keepT=null;

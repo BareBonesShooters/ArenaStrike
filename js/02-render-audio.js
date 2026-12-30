@@ -18,22 +18,49 @@ sc.add(hemi,sun,sun.target,cam);
 addEventListener("resize",()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rd.setSize(innerWidth,innerHeight)});
 
 // ---------- audio ----------
-let AC=null,MG=null,NB=null,BKG=false,DL=0,LPF=null,HLP=null,PANV=0;
-// stereo for world sounds: sndAt sets PANV for the one sound it plays, and the live synth routes that voice through a panner
-function OUT(){if(!PANV||BKG||!AC||!AC.createStereoPanner)return MG;const p=AC.createStereoPanner();p.pan.value=PANV;p.connect(MG);return p}
-// sndAt: a sound placed in the world. Pan follows where it is relative to your view, volume falls with distance, and a wall in between
-// makes it quieter and a little duller (lower rate), so bot shots and monsters can be located by ear
-function sndAt(k,x,y,z,vol,rate,range){try{const dx=x-cam.position.x,dz=z-cam.position.z,d=Math.hypot(dx,dz),yw=P.yaw,rx=Math.cos(yw),rz=-Math.sin(yw);
+let AC=null,MG=null,NB=null,BKG=false,DL=0,LPF=null,HLP=null,PANV=0,BEHIND=0;
+// <locate> where a sound is, by ear
+// sndAt sets PANV and BEHIND for the one sound it plays, and the live synth routes that voice through a panner and a low-pass
+function OUT(){if(BKG||!AC||!(PANV||BEHIND))return MG;let o=MG;if(PANV&&AC.createStereoPanner){o=AC.createStereoPanner();o.pan.value=PANV;o.connect(MG)}
+if(BEHIND){const f=AC.createBiquadFilter();f.type="lowpass";f.frequency.value=behindHz(BEHIND);f.connect(o);o=f}return o}
+// behindAmt: 0 for anything ahead or to the side, rising to 1 directly behind (forward is -sin yaw, -cos yaw)
+function behindAmt(yaw,dx,dz){const d=Math.hypot(dx,dz);return d>0?Math.max(0,(dx*Math.sin(yaw)+dz*Math.cos(yaw))/d):0}
+// a sound behind you is duller. Howler pools its voices, so the low-pass stays on the pooled voice and every play sets it again (wide open in front)
+function behindHz(b){return 20000*Math.pow(Tune.n("snd.behindHz",2000,500,8000)/20000,b)}
+function voiceBehind(h,id,b){try{const s=h._soundById(id),n=s&&s._node;if(!n||!n.connect||!(b>0||n._bf))return;const c=Howler.ctx;let f=n._bf;
+if(!f){f=c.createBiquadFilter();f.type="lowpass";f.connect(Howler.masterGain);n.disconnect(Howler.masterGain);n.connect(f);n._bf=f}f.frequency.setValueAtTime(behindHz(b),c.currentTime)}catch(e){}}
+// sndAt: a sound placed in the world. Pan follows where it is relative to your view, volume falls with distance, a sound behind you is
+// duller, and a wall in between makes it quieter and a little duller (lower rate), so enemies can be located by ear
+function sndAt(k,x,y,z,vol,rate,range){sndPlaced(x,y,z,vol,rate,range,(v,r)=>snd(k,v,r))}
+// sndPlaced: the same for any player of sound, such as a gun's own shot
+function sndPlaced(x,y,z,vol,rate,range,play){try{const dx=x-cam.position.x,dz=z-cam.position.z,d=Math.hypot(dx,dz),yw=P.yaw,rx=Math.cos(yw),rz=-Math.sin(yw);
 let v=(vol==null?1:vol)*clamp(1-d/(range||60),.06,1),r=rate||1;if(d>3&&!los(x,y,z,cam.position.x,cam.position.y,cam.position.z)){v*=Tune.n("snd.wallK",.5,.1,1);r*=.9}
-PANV=d>.5?clamp((dx*rx+dz*rz)/d,-1,1)*Tune.n("snd.pan",.75,0,1):0;snd(k,v,r)}catch(e){}PANV=0}
+PANV=d>.5?clamp((dx*rx+dz*rz)/d,-1,1)*Tune.n("snd.pan",.75,0,1):0;BEHIND=d>.5?behindAmt(yw,dx,dz):0;play(v,r)}catch(e){}PANV=0;BEHIND=0}
+// stepTrack: one walker's frame. st remembers where it was and the ground covered since its last footfall.
+// mv = walking (not standing, in the air or just teleported), due = a foot lands now
+function stepTrack(st,x,z,dt,stride,air){const d=st.x===undefined?0:Math.hypot(x-st.x,z-st.z);st.x=x;st.z=z;st.due=false;st.cd=(st.cd||0)-dt;
+st.mv=!air&&dt>0&&d<2.5&&d/dt>.6;if(st.mv){st.acc=(st.acc||0)+d;if(st.acc>=stride){st.acc%=stride;if(st.cd<=0){st.due=true;st.cd=.25}}}} // cd: a walker catching up after a network stall does not rattle
+// stepEmitters: whose footsteps are heard: the cap nearest of those walking and alive, enemies before teammates, nearest first; a heavy one (close brute or boss) is heard past the cap
+function stepEmitters(list,maxDist,cap=3){return list.filter(w=>w.mv&&!w.dead&&w.d<=maxDist).sort((a,b)=>!!a.ally-!!b.ally||a.d-b.d).filter((w,i)=>i<cap||w.heavy)}
+const stepKind=y=>y>.3?"stepw":(THEMES[WORLD.theme]||{}).snow?"steps":"step"; // crates and roofs knock, snow crunches
+// </locate>
+// <ceil> every sound of a context leaves through here: untouched up to .8, then rounded off, so that however many shots pile up the sum never
+// passes 1 (a compressor would let their first milliseconds through). The half gain lets the curve take sums up to 2; beyond that it holds.
+function outCeil(c){if(!c.ceilIn){const g=c.createGain(),ws=c.createWaveShaper(),v=new Float32Array(2049);
+for(let i=0;i<v.length;i++){const x=(i/1024-1)*2,a=Math.abs(x);v[i]=a<=.8?x:Math.sign(x)*(.8+.2*Math.tanh((a-.8)/.2))}
+g.gain.value=.5;ws.curve=v;g.connect(ws);ws.connect(c.destination);c.ceilIn=g}return c.ceilIn}
+function howlerOut(){const H=window.Howler;if(!H||!H.ctx||!H.masterGain||H.ceiled===H.masterGain)return;const end=outCeil(H.ctx);H.masterGain.disconnect();H.masterGain.connect(HLP||end);H.ceiled=H.masterGain}
+// </ceil>
 // muffle(k): low health dulls every sound (0 clear .. 1 about 1 kHz), on both the live synth and the pre-rendered Howler voices
 function muffle(k){const f=k>0?20000*Math.pow(.05,Math.min(1,k)):20000;try{if(AC&&LPF)LPF.frequency.setTargetAtTime(f,AC.currentTime,.15)}catch(e){}
-try{const H=window.Howler;if(H&&H.ctx&&H.masterGain){if(!HLP){if(!(k>0))return;HLP=H.ctx.createBiquadFilter();HLP.type="lowpass";HLP.frequency.value=20000;H.masterGain.disconnect();H.masterGain.connect(HLP);HLP.connect(H.ctx.destination)}HLP.frequency.setTargetAtTime(f,H.ctx.currentTime,.15)}}catch(e){}} // BKG/DL: set while a voice is being rendered offline for Howler
+try{const H=window.Howler;if(H&&H.ctx&&H.masterGain){howlerOut();if(!HLP){if(!(k>0))return;HLP=H.ctx.createBiquadFilter();HLP.type="lowpass";HLP.frequency.value=20000;H.masterGain.disconnect();H.masterGain.connect(HLP);HLP.connect(outCeil(H.ctx))}HLP.frequency.setTargetAtTime(f,H.ctx.currentTime,.15)}}catch(e){}} // BKG/DL: set while a voice is being rendered offline for Howler
 function actx(){
-if(AC===null){try{AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=S.vol;LPF=AC.createBiquadFilter();LPF.type="lowpass";LPF.frequency.value=20000;MG.connect(LPF);LPF.connect(AC.destination);
+if(AC===null){try{AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=S.vol*S.evol;LPF=AC.createBiquadFilter();LPF.type="lowpass";LPF.frequency.value=20000;MG.connect(LPF);LPF.connect(outCeil(AC));
 const n=AC.sampleRate*.4|0;NB=AC.createBuffer(1,n,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1}catch(e){AC=false}}
 if(AC&&!BKG&&AC.state==="suspended")AC.resume().catch(()=>{});return AC||null}
-const setVol=v=>{S.vol=v;if(MG)MG.gain.value=v;try{if(window.Howler)Howler.volume(v)}catch(e){}};
+// Volume (S.vol) is the master: the live synth and Howler. Effects (S.evol) scales everything that is not music: the live synth here, each baked voice in bplay and the map's bed
+const setVol=v=>{S.vol=v;if(MG)MG.gain.value=v*S.evol;try{if(window.Howler)Howler.volume(v)}catch(e){}};
+const setEvol=v=>{S.evol=v;if(MG)MG.gain.value=S.vol*v;Bed.sync()};
 // Browsers keep audio locked until a gesture, and iOS only accepts one inside touchend. unlockAudio() runs from the first pointerdown or touchend (and from every later
 // one until both contexts are running): actx() creates the live synth's context if there is none and resumes it, and Howler's context, which plays every baked sound
 // and the music, is resumed in the same call, all synchronously inside the handler. When the tab comes back to the front it resumes again (iOS suspends audio in the background).
@@ -50,31 +77,12 @@ function hiss(d,v,fq,dl){const a=actx();if(!a||!NB)return;const t=a.currentTime+
 s.buffer=NB;f.type="highpass";f.frequency.value=fq;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(Math.max(.0009,v),t+Math.min(.003,d*.2));g.gain.exponentialRampToValueAtTime(.0008,t+d);
 s.connect(f);f.connect(g);g.connect(OUT());s.start(t);s.stop(t+d)}
 const SND={
-sh:(v,r)=>{hiss(.09,.26*v,900*r);tone(190*r,.12,"triangle",.14*v,60)},
-ktick:(v,r)=>{tone(2300*r,.06,"triangle",.1*v,1800*r);tone(3400*r,.05,"sine",.06*v,0,.03)},
-whizz:(v,r)=>{nz(.16,.32*v,"bandpass",4200*r,0,1100*r,5);tone(2400*r,.12,"sine",.05*v,900*r)},
-hit:v=>tone(900,.05,"square",.06*v,600),
-head:v=>{tone(1300,.07,"square",.07*v,900);tone(1900,.05,"sine",.05*v,1500,.03)},
-rl:v=>{tone(300,.08,"triangle",.08*v,200);tone(420,.1,"triangle",.09*v,300,.5)},
-kill:v=>{tone(520,.12,"sine",.14*v,700);tone(780,.2,"sine",.14*v,1000,.1)},
-hurt:v=>{tone(120,.16,"sawtooth",.15*v,50);hiss(.08,.1*v,300)},
-jump:v=>tone(260,.12,"sine",.08*v,420),
-// kill confirm (rate 1.26 on headshots), heartbeat, last-rounds tick, empty-mag clack, wave-clear chord, pre-wave riser, the quiet beat before a boss
-// footsteps by surface: a hollow knock on crates and roofs, a crunch on snow
-stepw:v=>{tone(170,.06,"triangle",.09*v,110);hiss(.035,.04*v,2600)},
-steps:v=>{hiss(.09,.1*v,1500);hiss(.05,.06*v,3800,.03)},
-kc:(v,r)=>{tone(660*r,.09,"triangle",.13*v,700*r);tone(990*r,.16,"sine",.13*v,1050*r,.075)},
+ktick:(v,r)=>{hiss(.012,.12*v,4200*r);hiss(.008,.08*v,2600*r,.03)},
+// heartbeat, last-rounds tick, empty-mag clack, wave-clear chord, pre-wave riser, the quiet beat before a boss
 hb:v=>{tone(62,.13,"sine",.32*v,40);tone(55,.16,"sine",.24*v,36,.2)},
-lastr:(v,r)=>tone(1500*r,.045,"triangle",.08*v,1300*r),
-mclack:v=>{tone(240,.06,"triangle",.11*v,90);hiss(.05,.1*v,1800)},
 chord:v=>{tone(523,.6,"triangle",.08*v,523);tone(659,.6,"triangle",.07*v,659,.06);tone(784,.7,"triangle",.07*v,784,.12)},
-riser:v=>{tone(180,.9,"sawtooth",.045*v,720);hiss(.9,.04*v,2500)},
 lowbeat:v=>{tone(70,.25,"sine",.3*v,45);tone(70,.25,"sine",.3*v,45,.5)},
-djump:v=>{tone(420,.13,"sine",.06*v,900);tone(640,.1,"triangle",.03*v,1200,.04)},
-land:v=>{hiss(.07,.12*v,200);tone(90,.09,"sine",.12*v,50)},
-step:v=>{hiss(.05,.06*v,600);tone(140,.045,"sine",.05*v,80)},
 pick:v=>{tone(660,.08,"sine",.1*v,880);tone(990,.1,"sine",.1*v,1200,.07)},
-ui:v=>tone(700,.04,"sine",.05*v,500),
 tick:v=>tone(880,.07,"triangle",.09*v,880),
 go:v=>{tone(660,.25,"square",.06*v,990)},
 win:v=>{[523,659,784,1046].forEach((f,i)=>tone(f,.25,"triangle",.12*v,f*1.01,i*.11))},
@@ -86,62 +94,22 @@ function nz(d,v,type,fq,dl,f2,q){const a=actx();if(!a||!NB)return;const t=a.curr
 s.buffer=NB;s.playbackRate.value=.8+Math.random()*.4;f.type=type;f.frequency.setValueAtTime(fq,t);if(f2)f.frequency.exponentialRampToValueAtTime(Math.max(40,f2),t+d);if(q)f.Q.value=q;
 g.gain.setValueAtTime(Math.max(.0009,v),t);g.gain.exponentialRampToValueAtTime(.0008,t+d);s.connect(f);f.connect(g);g.connect(OUT());s.start(t);s.stop(t+d)}
 const clk=(f,v,dl)=>{tone(f,.03,"triangle",.06*v,f*.5,dl);nz(.025,.06*v,"highpass",3500,dl)};
-const GF={ // fire: crack (noise), body (low tone), tail (room) and a signature layer per family
-pistol:(v,p,x)=>{nz(.05,.34*v,"highpass",2100*p);tone(260*p,.09,"sawtooth",.16*v,68*p);tone(1700*p,.025,"square",.06*v,700);if(x)nz(.16,.07*v,"lowpass",1800,.01,500)},
-smg:(v,p,x)=>{nz(.035,.26*v,"highpass",2800*p);tone(330*p,.055,"square",.09*v,110*p);tone(2400*p,.015,"square",.04*v,900);if(x)tone(210*p,.05,"sawtooth",.07*v,90,.045)},
-ar:(v,p,x)=>{nz(.07,.34*v,"highpass",1300*p);tone(170*p,.12,"sawtooth",.18*v,52*p);nz(.2,.1*v,"lowpass",1100,.02,380);if(x)tone(900*p,.03,"square",.05*v,400)},
-shot:(v,p,x)=>{nz(.2,.5*v,"lowpass",2600*p,0,500);nz(.07,.35*v,"highpass",1100);tone(110*p,.28,"sawtooth",.24*v,32);tone(70*p,.3,"sine",.22*v,28);nz(.32,.12*v,"lowpass",700,.04,260);if(x)nz(.05,.2*v,"bandpass",3000,.07,0,2)},
-snip:(v,p)=>{nz(.1,.42*v,"highpass",900*p);tone(140*p,.22,"sawtooth",.22*v,36);tone(70*p,.3,"sine",.2*v,26);nz(.38,.15*v,"lowpass",900,.06,200);tone(3200*p,.04,"sine",.05*v,1400)},
-plasma:(v,p,x)=>{tone(1500*p,.17,"square",.09*v,190*p);tone(420*p,.2,"sine",.12*v,1500*p);nz(.09,.1*v,"bandpass",3000*p,0,900,3);if(x)tone(2400*p,.1,"triangle",.05*v,600,.02)},
-arc:(v,p)=>{for(let i=0;i<4;i++)tone((2100-i*330)*p,.04,"sawtooth",.06*v,(900-i*100)*p,i*.022);nz(.12,.16*v,"highpass",4200);tone(140*p,.1,"square",.07*v,60)},
-rail:(v,p)=>{tone(300*p,.1,"sine",.09*v,2600*p);tone(110*p,.34,"sawtooth",.28*v,28,.09);nz(.3,.42*v,"lowpass",3200,.09,260);tone(2000*p,.25,"sine",.07*v,300,.1)},
-coil:(v,p)=>{tone(80*p,.3,"triangle",.2*v,40);for(let i=0;i<3;i++)tone((2600-i*500)*p,.07,"sawtooth",.07*v,300+i*80,i*.035);nz(.25,.3*v,"lowpass",2000,.02,300);tone(55,.35,"sine",.22*v,26,.03)},
-pulse:(v,p)=>{tone(130*p,.08,"sine",.2*v,55);nz(.06,.22*v,"lowpass",2400,0,500);tone(520*p,.04,"square",.05*v,200)},
-storm:(v,p)=>{tone(100*p,.1,"sawtooth",.2*v,40);nz(.14,.26*v,"bandpass",1600*p,0,500,1.5);for(let i=0;i<2;i++)tone(2400-i*400,.04,"sawtooth",.05*v,800,.03+i*.03)},
-omega:(v,p)=>{GF.ar(v*.8,p*1.1,1);tone(2200*p,.18,"sine",.06*v,3200,.01);tone(3300*p,.14,"sine",.04*v,2400,.03)},
-aether:(v,p)=>{tone(880*p,.22,"sine",.1*v,1760*p);tone(1320*p,.2,"sine",.08*v,660*p,.02);nz(.15,.14*v,"highpass",3500);tone(120*p,.1,"triangle",.14*v,50)},
-cannon:(v,p)=>{nz(.26,.55*v,"lowpass",1800*p,0,300);tone(90*p,.36,"sawtooth",.28*v,24);tone(48,.4,"sine",.26*v,22);nz(.1,.3*v,"highpass",1500)},
-laser:(v,p)=>{tone(2600*p,.12,"sawtooth",.08*v,700*p);tone(3400*p,.07,"sine",.05*v,1200,.01);nz(.05,.08*v,"highpass",5000)},
-revolver:(v,p)=>{nz(.09,.46*v,"highpass",1200*p);tone(200*p,.2,"sawtooth",.24*v,40);nz(.3,.14*v,"lowpass",900,.02,250);tone(1400*p,.03,"square",.05*v,500)}
-};
-const GR={ // reload: a sequence of mechanical events laid out across the real reload time T
-pistol:(v,T,p)=>{clk(420*p,v,T*.15);tone(140*p,.06,"sine",.1*v,70,T*.2);clk(640*p,v,T*.58);clk(300*p,v,T*.88);nz(.05,.08*v,"bandpass",1800,T*.88,0,2)},
-smg:(v,T,p)=>{clk(520*p,v,T*.12);tone(180*p,.07,"triangle",.1*v,80,T*.18);clk(760*p,v,T*.6);nz(.08,.07*v,"bandpass",2400,T*.82,0,2);clk(480*p,v,T*.9)},
-ar:(v,T,p)=>{tone(210*p,.08,"triangle",.12*v,90,T*.14);clk(360*p,v,T*.3);tone(170*p,.1,"triangle",.14*v,70,T*.55);nz(.12,.08*v,"bandpass",1200,T*.78,500,1.5);clk(560*p,v,T*.88);clk(420*p,v,T*.93)},
-shot:(v,T,p)=>{for(let i=0;i<3;i++){const d=T*(.14+i*.16);clk(480*p+i*60,v,d);tone(120,.05,"sine",.07*v,70,d)}clk(300,v*1.2,T*.72);tone(140,.07,"square",.1*v,60,T*.72);clk(240,v*1.3,T*.84);tone(110,.08,"square",.1*v,50,T*.84)},
-snip:(v,T,p)=>{clk(900*p,v,T*.18);tone(1400*p,.1,"sine",.04*v,1100,T*.18);tone(150,.08,"triangle",.1*v,80,T*.3);clk(500,v,T*.5);nz(.1,.07*v,"bandpass",1600,T*.64,0,2);clk(1000*p,v*1.1,T*.8);clk(420,v,T*.92)},
-energy:(v,T,p)=>{tone(900*p,.28,"sine",.08*v,180,T*.08);tone(260,.3,"triangle",.08*v,1500*p,T*.5);tone(1900*p,.09,"sine",.07*v,2400,T*.94);nz(.14,.05*v,"highpass",3500,T*.5)},
-rail:(v,T,p)=>{tone(120,Math.min(.38,T*.6),"sawtooth",.05*v,1700*p,T*.15);clk(500,v*1.2,T*.9);tone(2200*p,.12,"sine",.05*v,1600,T*.92)},
-heavy:(v,T,p)=>{for(let i=0;i<4;i++)tone(110+i*20,.08,"square",.08*v,70,T*(.1+i*.16));nz(.3,.07*v,"bandpass",800,T*.2,0,1.2);clk(380,v*1.3,T*.82);tone(90,.12,"sawtooth",.14*v,50,T*.88)}
-};
 const RLF={pistol:"pistol",revolver:"pistol",smg:"smg",ar:"ar",omega:"ar",shot:"shot",snip:"snip",plasma:"energy",arc:"energy",laser:"energy",aether:"energy",rail:"rail",coil:"rail",pulse:"heavy",storm:"heavy",cannon:"heavy"};
 const GVOICE={"Pistol":["pistol",1,0],"Sidearm+":["pistol",1.3,1],"SMG":["smg",1,0],"Burst SMG":["smg",.82,1,1],"Assault Rifle":["ar",1,0],"Carbine":["ar",1.25,1],"Shotgun":["shot",1,0],"Scattergun":["shot",1.3,1],"Marksman":["snip",1],"Scout Rifle":["snip",1.4],"Plasma Gun":["plasma",1,0],"Arc Blaster":["arc",1],"Railgun":["rail",1],"Coil Driver":["coil",1],"Heavy Pulse":["pulse",1],"Storm Cannon":["storm",1],"Omega Rifle":["omega",1],"Aether Rifle":["aether",1],"Revolver":["revolver",1],"Machine Pistol":["smg",1.55,1],"Battle Rifle":["ar",.8,0],"Auto Shotgun":["shot",.85,1],"Light Machine Gun":["pulse",.75],"Hand Cannon":["revolver",.7,1],"Anti-Materiel Rifle":["snip",.55],"Nova Beam":["laser",1]};
 const hashS=s=>{let h=7;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h};
 function gunVoice(g){ // known guns use the table above; any new gun gets a family from its traits and a pitch from its name, so it never sounds like another
 if(g._v)return g._v;const t=GVOICE[g.n],h=hashS(g.n);
 const fam=t?t[0]:g.fam||(g.coil?"coil":g.glow&&g.scope?"laser":g.glow&&!g.st?"plasma":g.pel?"shot":g.scope?"snip":g.multi?"pulse":g.glow?"aether":g.a?(g.t<.1?"smg":"ar"):"pistol");
-return g._v={f:GF[fam]?fam:"pistol",p:t?t[1]:.85+(h%45)/100,x:t?t[2]:h&1,b:t?t[3]:0}}
+return g._v={f:SfxSynth.families.includes(fam)?fam:"pistol",p:t?t[1]:.85+(h%45)/100,x:t?t[2]:h&1,b:t?t[3]:0}}
 function gunLive(g,k,v,T){try{if(!actx()||!g)return;const o=gunVoice(g);v=v==null?1:v;
-if(k==="fire"){GF[o.f](v,o.p,o.x);if(o.b)setTimeout(()=>{try{GF[o.f](v*.7,o.p*1.05,o.x)}catch(e){}},40)}
-else if(k==="rl")(GR[RLF[o.f]||"ar"])(v,Math.max(.5,T||g.rl||1.5),o.p);
-else if(k==="dry"){if(/energy|rail/.test(RLF[o.f]||""))tone(700*o.p,.12,"sine",.06*v,200);else{nz(.03,.1*v,"bandpass",1800*o.p,0,900,2);tone(190*o.p,.06,"triangle",.08*v,110)}}
+if(k==="fire")playBuf("g:"+(g.id||g.n),()=>gunShot(o,hashS(g.n),0),v*GUN_VOL,.97+Math.random()*.06);
+else if(k==="rl")playBuf("r:"+(g.id||g.n),()=>gunReload(o,hashS(g.n),gT(g)),v,rlRate(g,T));
+else if(k==="dry")playBuf("d:"+(g.id||g.n),()=>gunDry(o,hashS(g.n)),v,1);
 }catch(e){}}
 // knives: whoosh, edge accent, flesh hit, wall stick; each blade has its own pitch, weight and character
 const KV={"Combat Knife":{w:.8,p:1,k:"steel"},"Kunai":{w:.6,p:1.3,k:"ring"},"Machete":{w:1.3,p:.7,k:"steel"},"Karambit":{w:.7,p:1.2,k:"curve"},"Katana":{w:1,p:1.05,k:"shing"},"Plasma Blade":{w:1,p:.9,k:"plasma"},"Solar Edge":{w:1.1,p:.8,k:"fire"},"Tanto":{w:.8,p:1.1,k:"ring"},"Butterfly":{w:.5,p:1.4,k:"flip"},"Cleaver":{w:1.5,p:.6,k:"heavy"},"Void Fang":{w:.9,p:.75,k:"void"},"Star Piercer":{w:.8,p:1.35,k:"star"},"Season Blade":{w:1,p:.95,k:"steel"},"Echo Kunai":{w:.6,p:1.2,k:"echo"},"Apex Edge":{w:1,p:1.1,k:"apex"}};
-const KACC={ // edge accent played with the whoosh
-steel:(v,p)=>tone(2400*p,.04,"sine",.04*v,1800,.05),ring:(v,p)=>tone(3000*p,.3,"sine",.03*v,2700,.03),curve:(v,p)=>{nz(.1,.08*v,"highpass",5000,.02);tone(1800*p,.08,"sine",.03*v,3200)},
-shing:(v,p)=>{tone(3300*p,.4,"triangle",.05*v,3000,.04);nz(.12,.1*v,"highpass",4500,.02)},plasma:(v,p)=>{tone(160*p,.3,"sawtooth",.07*v,420*p);tone(1900,.06,"square",.04*v,500,.05)},
-fire:(v,p)=>{nz(.3,.14*v,"lowpass",1400,0,3000);tone(110*p,.3,"sine",.1*v,60)},flip:(v,p)=>{clk(900*p,v);clk(700*p,v,.07);clk(1100*p,v,.14)},
-heavy:(v,p)=>{tone(90*p,.18,"sine",.2*v,40,.06);nz(.12,.12*v,"lowpass",600,.05)},void:(v,p)=>{tone(420*p,.34,"sine",.08*v,60);tone(1400,.3,"triangle",.03*v,300,.04)},
-star:(v,p)=>{[2400,3200,3900].forEach((f,i)=>tone(f*p,.12,"sine",.035*v,f*p*1.2,.03*i))},echo:(v,p)=>{nz(.1,.12*v,"bandpass",2600*p,.12,1200,2);tone(2200*p,.06,"sine",.03*v,1500,.14)},
-apex:(v,p)=>{tone(2600*p,.1,"triangle",.05*v,3600*p);nz(.12,.1*v,"highpass",4000,.1)}};
 function knVoice(k){return KV[k.n]||(KV[k.n]={w:.6+(k.s.len||.3),p:1.5-(k.s.len||.3),k:k.s.glow?"plasma":k.s.curve?"curve":k.s.ring?"ring":"steel"})}
-function knLive(k,m,v){try{if(!actx()||!k)return;const o=knVoice(k);v=v==null?1:v;const w=o.w,p=o.p;
-if(m==="swing"){const d=.12+.1*w;nz(d,.26*v,"bandpass",900*p,0,2600*p,1.4);nz(d*.8,.1*v,"highpass",2500*p,.02);(KACC[o.k]||KACC.steel)(v,p)}
-else if(m==="throw"){nz(.2,.22*v,"bandpass",700*p,0,2800*p,1.6);for(let i=0;i<4;i++)tone((260+i*40)*p,.05,"sawtooth",.04*v,200*p,i*.05);(KACC[o.k]||KACC.steel)(v*.7,p)}
-else if(m==="hit"){tone(160/Math.sqrt(w),.09,"sine",.2*v,60);nz(.07,.2*v,"lowpass",1800,0,500);tone(900*p,.05,"square",.05*v,500,.01);if(o.k==="plasma"||o.k==="void")tone(1200*p,.12,"sawtooth",.05*v,200,.01);else tone(2100*p,.18,"sine",.025*v,1800,.01)}
-else if(m==="stick"){tone(280/Math.sqrt(w),.05,"square",.1*v,120);tone(1800*p,.3,"sine",.045*v,1700,.02);nz(.04,.14*v,"highpass",2500)}
-}catch(e){}}
+function knLive(k,m,v){try{if(!actx()||!k)return;playBuf("n:"+k.n+":"+m,()=>knRaw(k,m,0),v==null?1:v,.96+Math.random()*.08)}catch(e){}}
 // ---------- sound library: Howler.js plays every sound; each synth voice above is rendered once (OfflineAudioContext, with a small room reverb and a limiter) and handed to it ----------
 // <sliced-work>
 // Baking must never hold the main thread: a long job is a generator, run a few steps at a time (at most SLICE_MS of work), then the event loop gets its turn.
@@ -168,7 +136,10 @@ function irBuf(oc){const sr=oc.sampleRate,n=sr*.45|0,b=oc.createBuffer(1,n,sr),d
 for(let i=0;i<n;i++){const x=(Math.random()*2-1)*Math.pow(1-i/n,3);lp+=(x-lp)*(.5-.35*i/n);d[i]=lp}return b}
 function bake(key,dur,fn,o){ // run a synth voice against an offline context, then give the result to Howler. Resolves true when a voice was made.
 o=o||{};return(async()=>{try{
-const w0=performance.now(),sr=SB.sr,oc=new OfflineAudioContext(1,Math.ceil(sr*dur),sr),m=oc.createGain(),cp=oc.createDynamicsCompressor();
+const w0=performance.now(),sr=SB.sr;let b;
+if(o.raw){const s=fn();b={sampleRate:sr,getChannelData:()=>s};SB.work+=performance.now()-w0} // o.raw: fn returns the finished samples (gunshots, hit confirms)
+else{
+const oc=new OfflineAudioContext(1,Math.ceil(sr*dur),sr),m=oc.createGain(),cp=oc.createDynamicsCompressor();
 cp.threshold.value=-14;cp.knee.value=10;cp.ratio.value=6;cp.attack.value=.002;cp.release.value=.12;m.connect(cp);
 if(o.wet){const cv=oc.createConvolver(),wg=oc.createGain();cv.buffer=irBuf(oc);wg.gain.value=o.wet;m.connect(cv);cv.connect(wg);wg.connect(cp)}
 const pg=oc.createGain(),ws=oc.createWaveShaper(),cv2=new Float32Array(4096);for(let i=0;i<4096;i++)cv2[i]=Math.tanh((i/2047.5-1)*2)/Math.tanh(2);ws.curve=cv2;
@@ -180,12 +151,13 @@ let live=null;const enter=()=>{live=[AC,MG,NB];AC=oc;MG=m;NB=nb;BKG=true;DL=0},l
 let gen=null;enter();try{const r=fn();if(r&&typeof r.next==="function")gen=r}finally{leave()} // a plain voice is built right here; a generator (songMix) is driven in slices below
 SB.work+=performance.now()-w0;
 if(gen)await slicedRun(gen,{enter,leave});
-const b=await oc.startRendering(),d=b.getChannelData(0);let pk=0,sq=0;
+b=await oc.startRendering()}
+const d=b.getChannelData(0);let pk=0,sq=0;
 await chunked(d.length,32768,(i,e)=>{for(;i<e;i++){const a=Math.abs(d[i]);if(a>pk)pk=a;sq+=d[i]*d[i]}});
 SB.stat[key]=[+pk.toFixed(3),+Math.sqrt(sq/d.length).toFixed(4),+(d.length/sr).toFixed(2)];
 if(pk<.0005)return false;
 const url=await wavOf(b,o.loop),w1=performance.now(),x={ok:false};x.h=new Howl({src:[url],format:["wav"],loop:!!o.loop,onload(){x.ok=true;try{URL.revokeObjectURL(url)}catch(e){}if(key[0]==="m")Mus.go()},onloaderror(){x.ok=false}});
-SB.h[key]=x;SB.work+=performance.now()-w1;return true
+howlerOut();SB.h[key]=x;SB.work+=performance.now()-w1;return true
 }catch(e){return false}})()}
 // front: true = head of the queue, run back to back; "now" = in line, back to back; "soon" = in line, one job per idle gap, but still wanted mid-match; otherwise one job per idle gap
 function bq(key,dur,fn,o,front){if(!SB.on||SB.h[key]||SB.pend[key])return;SB.pend[key]=1;const j=[key,dur,fn,o,!!front||/^[sm]:/.test(key),front===true||front==="now"];front===true?SB.q.unshift(j):SB.q.push(j);if(!SB.busy)pump()}
@@ -206,7 +178,7 @@ else if(!j[5]){await idleTick();SB.work=0}
 else if(SB.work>=SLICE_MS){SB.work=0;await yieldNow()}}}
 function bplay(keys,v,rate){ // play one of the baked variants; false = not ready, caller falls back to the live synth
 if(!SB.on)return false;let c=[];for(const k of keys){const x=SB.h[k];if(x&&x.ok)c.push(x)}if(!c.length)return false;
-if(SB.act>40)return true;const x=c[(Math.random()*c.length)|0],id=x.h.play();x.h.volume(Math.max(0,Math.min(1,v)),id);if(PANV)try{x.h.stereo(PANV,id)}catch(e){}x.h.rate(Math.max(.5,Math.min(2.5,rate||1)),id);
+if(SB.act>40)return true;const x=c[(Math.random()*c.length)|0],id=x.h.play();x.h.volume(Math.max(0,Math.min(1,v))*S.evol,id);if(PANV)try{x.h.stereo(PANV,id)}catch(e){}x.h.rate(Math.max(.5,Math.min(2.5,rate||1)),id);voiceBehind(x.h,id,BEHIND);
 SB.act++;x.h.once("end",()=>{SB.act--},id);LASTB.h=x.h;LASTB.id=id;return true}
 // per-map echo: loud sounds (gunfire, explosions) also feed one shared delay line tuned to the map: a long slap in canyons and on the open
 // spire, a short dense room inside the forge and temple, almost nothing in the soft swamp. One delay and two gains in all, so it is cheap.
@@ -224,11 +196,6 @@ function note(f,t,d,v,type,att,det){const a=actx();if(!a)return;const o=a.create
 g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(v,t0+(att||.02));g.gain.exponentialRampToValueAtTime(.0005,t0+d);o.connect(g);g.connect(OUT());o.start(t0);o.stop(t0+d+.02)}
 // ----- more sound effects (the original table above is kept; these add to it or sharpen it) -----
 Object.assign(SND,{
-hit:v=>{tone(1100,.04,"square",.05*v,700);tone(180,.07,"sine",.12*v,90);nz(.03,.07*v,"highpass",3000)},
-head:v=>{tone(1500,.06,"square",.07*v,1000);tone(2300,.22,"sine",.06*v,2000,.02);tone(150,.08,"sine",.12*v,70)},
-ui:v=>{tone(760,.035,"sine",.05*v,560);tone(1520,.03,"sine",.02*v,1100)},
-hover:v=>tone(1250,.022,"sine",.02*v,1250),
-tab:v=>{tone(480,.05,"sine",.04*v,680);tone(960,.04,"sine",.015*v,1100,.02)},
 whoosh:v=>nz(.28,.14*v,"bandpass",500,0,3200,.9),
 open:v=>{nz(.2,.1*v,"bandpass",600,0,2400,1.2);tone(300,.16,"sine",.05*v,600)},
 shut:v=>{nz(.16,.09*v,"bandpass",2400,0,500,1.2);tone(520,.12,"sine",.04*v,260)},
@@ -241,18 +208,10 @@ chest:v=>{tone(70,.28,"sine",.25*v,48);nz(.25,.12*v,"lowpass",700,0,200);tone(18
 lvl:v=>{[523,659,784,988,1318].forEach((f,i)=>{tone(f,.22,"triangle",.1*v,f*1.01,i*.08);tone(f*2,.2,"sine",.03*v,f*2,i*.08+.01)})},
 quest:v=>{[659,784,1046].forEach((f,i)=>tone(f,.22,"triangle",.1*v,f,i*.09));SND.coin(v*.8)},
 beat:v=>{tone(62,.12,"sine",.28*v,40);tone(54,.14,"sine",.22*v,36,.16)},
-boom:v=>{nz(.38,.5*v,"lowpass",2400,0,120);tone(80,.4,"sine",.35*v,24);nz(.1,.3*v,"highpass",1200)},
-slam:v=>{tone(120,.3,"sine",.35*v,28);nz(.2,.4*v,"lowpass",900,0,150);nz(.06,.25*v,"highpass",2500)},
-roar:v=>{tone(95,.8,"sawtooth",.16*v,50);tone(143,.7,"sawtooth",.1*v,70,.03);nz(.38,.2*v,"bandpass",400,0,900,1.1);nz(.38,.14*v,"bandpass",700,.35,300,1.3)},
-growl:v=>{tone(110,.4,"sawtooth",.1*v,70);nz(.3,.12*v,"bandpass",350,0,600,2)},
-horn:v=>{tone(110,.6,"sawtooth",.1*v,108);tone(165,.6,"sawtooth",.08*v,162);tone(220,.55,"square",.04*v,216,.05)},
 clear:v=>{[523,659,784].forEach((f,i)=>tone(f,.4,"sine",.1*v,f,i*.1));tone(1046,.6,"sine",.06*v,1046,.3)},
 ammo:v=>{clk(600,v);clk(900,v,.07);tone(880,.08,"sine",.05*v,1100,.1)},
 heal:v=>{[523,659,784,1046].forEach((f,i)=>tone(f,.25,"sine",.07*v,f*1.02,i*.06))},
-spd:v=>{tone(300,.3,"sawtooth",.05*v,1400);nz(.25,.08*v,"highpass",3500,.05)},
-spawn:v=>{tone(300,.5,"sine",.08*v,1800);nz(.4,.07*v,"highpass",4000,.1)},
-rico:v=>{tone(2600,.2,"sine",.05*v,900);nz(.04,.1*v,"highpass",4000)},
-shell:v=>{tone(4200,.05,"sine",.03*v,3600);tone(3100,.07,"sine",.025*v,2800,.06);tone(5200,.04,"sine",.02*v,4800,.13)}});
+spawn:v=>{tone(300,.5,"sine",.08*v,1800);nz(.4,.07*v,"highpass",4000,.1)}});
 for(let n=2;n<=5;n++)SND["mk"+n]=v=>{for(let i=0;i<n;i++)tone(440*Math.pow(1.1225,i*2+2),.14,"square",.05*v,440*Math.pow(1.1225,i*2+3),i*.055);tone(110*n,.3,"sine",.14*v,60,.02)};
 for(let r=0;r<6;r++)SND["rev"+r]=v=>{ // prize sting: longer and richer the rarer the item
 const n=2+r,st=[0,4,7,12,16,19,24];for(let i=0;i<n;i++){const f=392*Math.pow(2,st[i]/12);tone(f,.3+.05*r,"triangle",.09*v,f*1.005,i*(.09-.006*r));if(r>=2)tone(f*2,.25,"sine",.025*v,f*2,i*(.09-.006*r)+.01)}
@@ -261,10 +220,6 @@ if(r>=4)[392,494,587,784].forEach(f=>tone(f,.9,"sine",.04*v,f*1.01,n*.07));if(r>
 // ----- arcade sounds: chiptune blips, coin and power-up jingles, combo ladders, plus the monster, rift and thunder effects -----
 const sq=(f,d,v,dl,f2)=>tone(f,d,"square",v,f2||f,dl),tri=(f,d,v,dl,f2)=>tone(f,d,"triangle",v,f2||f,dl);
 Object.assign(SND,{
-// UI clicks: a tactile pop, not a beep. A few ms of bright noise is the 'tick' of a physical button, and a sine that drops fast in pitch is the body; no square waves, which buzz
-ui:v=>{hiss(.014,.11*v,3200);tone(1500,.04,"sine",.16*v,560);tone(2900,.018,"sine",.035*v,2200)},
-hover:v=>{hiss(.009,.045*v,5200);tone(2300,.022,"sine",.05*v,1700)},
-tab:v=>{hiss(.012,.055*v,3600);tone(1100,.035,"sine",.085*v,620);tone(1650,.045,"sine",.07*v,980,.05)},
 pick:v=>[523,659,784,1046,1318].forEach((f,i)=>{sq(f,.07,.055*v,i*.045);tri(f/2,.07,.05*v,i*.045)}),
 coin:v=>{sq(988,.07,.07*v);sq(1319,.45,.07*v,.07);tone(2637,.25,"sine",.03*v,2637,.07)},
 buy:v=>{for(let i=0;i<4;i++){sq(988+i*120,.06,.05*v,i*.07);sq(1319+i*160,.18,.05*v,i*.07+.05)}},
@@ -272,7 +227,6 @@ go:v=>{sq(523,.1,.06*v);sq(523,.1,.06*v,.12);sq(784,.32,.07*v,.24);tri(392,.32,.
 win:v=>{[523,523,523,659,784,659,784,1046].forEach((f,i)=>{sq(f,i<7?.1:.55,.065*v,i*.1);tri(f/2,i<7?.1:.55,.08*v,i*.1)})},
 ghost:v=>{tone(330,1.7,"sine",.07*v,990);tone(335,1.7,"sine",.06*v,985,.06);tone(660,1.5,"triangle",.03*v,1320,.25);tone(110,1.8,"sine",.1*v,70)},
 phase:v=>{tone(1300,.55,"sine",.05*v,150);tone(820,.55,"triangle",.04*v,90,.05);tone(3000,.2,"sine",.02*v,500)},
-dth:v=>{tone(220,.9,"sawtooth",.09*v,34);tone(110,1.3,"sine",.16*v,26);[1318,1046,784,523,392].forEach((f,i)=>sq(f,.2,.03*v,.06+i*.1,f*.55));tone(3200,.35,"sine",.02*v,300,.02)},
 lose:v=>[392,370,349,330,262].forEach((f,i)=>{sq(f,.2,.055*v,i*.17,f*.96);tri(f/2,.2,.07*v,i*.17,f*.48)}),
 lvl:v=>{[523,659,784,1046,784,1046,1318].forEach((f,i)=>{sq(f,.09,.06*v,i*.07);tri(f/2,.09,.06*v,i*.07)});sq(1568,.5,.06*v,.5);tone(2093,.45,"sine",.03*v,2093,.5)},
 quest:v=>{[784,988,1175,1568].forEach((f,i)=>sq(f,.1,.06*v,i*.08));sq(2093,.4,.05*v,.34);SND.coin(v*.7)},
@@ -280,42 +234,42 @@ xp:v=>{sq(1175,.04,.04*v,0,1568);sq(1568,.05,.03*v,.04)},
 emote:v=>{sq(523,.08,.05*v,0,784);sq(784,.1,.05*v,.07,1046)},
 disc:v=>{nz(.12,.1*v,"bandpass",900,0,2400,2);tone(180,.18,"sawtooth",.05*v,720);sq(660,.06,.05*v,.2);sq(990,.14,.05*v,.27);clk(520,v,.14)},
 scratch:v=>{nz(.2,.12*v,"bandpass",1500,0,500,3);tone(900,.18,"sawtooth",.04*v,200)},
-dig:v=>{for(let i=0;i<3;i++)nz(.38,.3*v,"lowpass",300-i*40,i*.3,90,1);tone(52,1.3,"sine",.3*v,36);for(let i=0;i<9;i++)nz(.03,.1*v,"highpass",2500,i*.12+(i*37%10)/100)},
-rift:v=>{tone(80,1.5,"sawtooth",.1*v,260);tone(82,1.5,"sawtooth",.09*v,266);tone(1200,1.2,"sine",.035*v,300,.1);for(let i=0;i<3;i++)nz(.38,.14*v,"bandpass",500,i*.4,3000,2);tone(40,1.4,"sine",.3*v,28)},
-mrise:v=>{tone(95,.7,"sawtooth",.09*v,55);nz(.32,.16*v,"lowpass",500,0,180,1);tone(140,.5,"square",.03*v,70,.05);nz(.1,.12*v,"highpass",3000,.5)},
-mwind:v=>{tone(130,.32,"sawtooth",.08*v,220);nz(.26,.1*v,"bandpass",800,0,1700,2)},
-claw:v=>{nz(.12,.2*v,"bandpass",3200,0,900,1.5);tone(300,.08,"sawtooth",.06*v,120);tone(120,.1,"sine",.14*v,60,.05);nz(.05,.12*v,"highpass",5000,.03)},
-mslam:v=>{tone(70,.4,"sine",.4*v,24);nz(.32,.35*v,"lowpass",1000,0,100);nz(.08,.2*v,"highpass",2000);nz(.12,.15*v,"bandpass",2400,0,700,1.5)},
-spit:v=>{tone(500,.14,"sine",.1*v,180);nz(.1,.12*v,"bandpass",1200,0,400,3);tone(260,.1,"triangle",.06*v,500,.06)},
-splat:v=>{nz(.12,.2*v,"lowpass",1800,0,300,1);tone(220,.12,"sine",.14*v,60);nz(.05,.1*v,"highpass",3500)},
-mdie:v=>{tone(320,.4,"sawtooth",.1*v,70);nz(.25,.15*v,"bandpass",900,0,250,2);tone(160,.35,"square",.04*v,50,.03)},
-cdie:v=>{tone(200,.8,"sawtooth",.12*v,40);tone(203,.8,"sawtooth",.1*v,38);nz(.38,.22*v,"bandpass",500,0,100,1.5);tone(1500,.6,"sine",.04*v,300,.05);tone(50,.9,"sine",.3*v,28)},
-thunder:v=>{nz(.06,.5*v,"highpass",1200);nz(.38,.5*v,"lowpass",1800,.03,120);nz(.38,.35*v,"lowpass",500,.3,70);tone(48,1.5,"sine",.35*v,26,.05)},
-elite:v=>{tone(196,.5,"sawtooth",.09*v,190);tone(294,.5,"sawtooth",.07*v,288,.05);sq(587,.3,.04*v,.25);nz(.3,.14*v,"bandpass",400,0,900,1.2)},
-cstart:v=>{tone(40,2.2,"sawtooth",.15*v,130);nz(.38,.2*v,"bandpass",300,0,2000,1.5);tone(1760,.6,"sine",.03*v,440,.5);tone(52,2.2,"sine",.3*v,34)}});
-const _k0=SND.kill;SND.kill=v=>{_k0(v);sq(1568,.05,.03*v,.05,2093)};
+thunder:v=>{nz(.06,.5*v,"highpass",1200);nz(.38,.5*v,"lowpass",1800,.03,120);nz(.38,.35*v,"lowpass",500,.3,70);tone(48,1.5,"sine",.35*v,26,.05)}});
 for(let n=2;n<=5;n++)SND["mk"+n]=v=>{const sc=[0,2,4,7,9,12];for(let i=0;i<n;i++){const f=523*Math.pow(2,sc[i]/12);sq(f,.09,.055*v,i*.06);tri(f/2,.09,.06*v,i*.06)}tone(110*n,.3,"sine",.14*v,60,.02);tone(2093,.3,"sine",.025*v,2093,n*.06)};
 for(let r=0;r<6;r++){const o=SND["rev"+r];SND["rev"+r]=v=>{o(v);const st=[0,4,7,12,16,19,24];for(let i=0;i<2+r;i++)sq(523*Math.pow(2,st[i]/12),.08,.04*v,i*.08+.03)}}
-const SDUR={dig:1.5,rift:1.7,mrise:.9,mwind:.45,claw:.35,mslam:.7,spit:.35,splat:.3,mdie:.6,cdie:1.1,thunder:1.8,elite:1,cstart:2.5,disc:.6,scratch:.35,buy:1,xp:.2,win:1.4,lose:1.3,dth:1.7,ghost:1.9,phase:.9,quest:1,lvl:1.2,pick:.5,coin:.7,go:.6,mk2:.8,mk3:.8,mk4:.8,mk5:.8,emote:.3};
-// ----- guns: each gun is rendered with its own signature (name-seeded thump and crack tone), brass and action sounds -----
-const FD={cannon:1.1,snip:1.2,shot:1.1,rail:1,coil:1,revolver:.9,plasma:.8,aether:.8};
-function fireLayers(o,h,i){
-const p=o.p*(i?1.03:.98);GF[o.f](1,p,o.x);
-if(o.b){DL=.045;GF[o.f](.7,p*1.05,o.x);DL=0}
-const sb=60+h%70,cr=1800+(h>>3)%2600;tone(sb,.06,"triangle",.08,sb*.5);nz(.03,.09,"bandpass",cr,0,cr*.6,2);
-if(!/plasma|arc|rail|coil|pulse|storm|aether|laser/.test(o.f)){DL=.22+(h%9)/60;SND.shell(.9);DL=0}
-if(o.f==="shot"){DL=.42;clk(520,1.1);tone(120,.05,"sine",.1,70);DL=.5;clk(300,1.2);DL=0}
-if(o.f==="snip"||o.f==="revolver"){DL=.5;clk(900,.9);DL=.62;clk(620,1);DL=0}}
+const SDUR={thunder:1.8,disc:.6,scratch:.35,buy:1,xp:.2,win:1.4,lose:1.3,ghost:1.9,phase:.9,quest:1,lvl:1.2,pick:.5,coin:.7,go:.6,mk2:.8,mk3:.8,mk4:.8,mk5:.8,emote:.3};
+// <sfx> gunshots, hits and the other sounds of the fight and the menus are finished samples from js/02c-sfxsynth.js: baked as they are, and played the same way while a bake is still pending
+const SFX_SR=32000,GUN_VOL=.75,LIVE={}; // GUN_VOL: the shots peak near full scale; this keeps them about as loud as the rest of the game
+function playBuf(key,render,v,rate){const a=actx();if(!a)return;let b=LIVE[key];
+if(!b){const d=render();b=LIVE[key]=a.createBuffer(1,d.length,SFX_SR);b.getChannelData(0).set(d)}
+const s=a.createBufferSource(),g=a.createGain();s.buffer=b;s.playbackRate.value=rate||1;g.gain.value=Math.max(0,Math.min(1,v));s.connect(g);g.connect(OUT());s.start(a.currentTime+DL)}
+// i: which of a gun's two takes; the name seeds it, so no two guns share a shot
+const gunShot=(o,h,i)=>SfxSynth.shot({fam:o.f,pitch:o.p*(i?1.03:.98),seed:h*2+i,extra:o.x,burst:o.b,sr:SFX_SR});
+// a reload is rendered at the gun's own reload time and played faster or slower when a power-up changes it
+const gunReload=(o,h,T)=>SfxSynth.fx("reload",{kind:RLF[o.f]||"ar",T,pitch:o.p,seed:h,sr:SFX_SR});
+const rlRate=(g,T)=>{const Tb=gT(g);return Math.max(.75,Math.min(1.4,Tb/Math.max(.5,T||Tb)))};
+const gunDry=(o,h)=>SfxSynth.fx("dry",{kind:/energy|rail/.test(RLF[o.f]||"")?"energy":"pistol",pitch:o.p,seed:h,sr:SFX_SR});
+const KNFX={swing:"swing",throw:"knthrow",hit:"knhit",stick:"stick"};
+const knRaw=(k,m,i)=>{const o=knVoice(k);return SfxSynth.fx(KNFX[m],{kind:o.k,w:o.w,pitch:o.p*(i?1.04:.98),seed:hashS(k.n)*2+i,sr:SFX_SR})};
+// hit, headshot, kill (kc is a kill you score, pitched up on a headshot), the bots' rifle, your grenade throw and the boss's volley, stagger and charge,
+// then every other sound that goes by its own name ("spit" is the spitters' glob)
+const confirmRaw=(kind,seed)=>()=>SfxSynth.confirm({kind,seed,sr:SFX_SR});
+const fxRaw=name=>()=>SfxSynth.fx(name,{seed:1,sr:SFX_SR});
+const RAW={hit:confirmRaw("hit",1),head:confirmRaw("head",2),kill:confirmRaw("kill",3),kc:confirmRaw("kill",4),sh:()=>SfxSynth.shot({fam:"ar",pitch:.9,seed:5,sr:SFX_SR}).map(x=>x*.6),
+toss:fxRaw("toss"),bspit:fxRaw("spit"),bstun:fxRaw("stun"),bdash:fxRaw("dash"),spit:fxRaw("glob")};
+for(const n of"whizz boom step stepw steps land jump djump hurt ui hover tab lastr mclack roar growl claw mslam slam mrise mwind splat mdie cdie elite dig rift cstart dth horn riser spd".split(" "))RAW[n]=fxRaw(n);
+for(const k in RAW)SND[k]=(v,r)=>playBuf("s:"+k,RAW[k],v==null?1:v,r);
+// </sfx>
 const gT=g=>Math.max(.5,Math.min(3.6,g.rl||1.5));
 function gunBake(g,front){if(!SB.on||!g)return;const id=g.id||g.n,o=gunVoice(g),h=hashS(g.n),T=gT(g);
-for(let i=0;i<2;i++)bq("f"+i+":"+id,FD[o.f]||.7,()=>fireLayers(o,h,i),{wet:.22},front);
-bq("r:"+id,T+.5,()=>gunLive(g,"rl",1,T),{wet:.12},front);bq("d:"+id,.3,()=>gunLive(g,"dry",1),{wet:.05},front)}
-function gunSnd(g,k,v,T){try{if(!g)return;v=v==null?1:v;const id=g.id||g.n;
-if(k==="fire"){if(bplay(["f0:"+id,"f1:"+id],v,.97+Math.random()*.06)){Echo.send();return}}
-else if(k==="rl"){const Tb=gT(g);if(bplay(["r:"+id],v,Math.max(.75,Math.min(1.4,Tb/Math.max(.5,T||Tb)))))return}
+for(let i=0;i<2;i++)bq("f"+i+":"+id,0,()=>gunShot(o,h,i),{raw:1},front);
+bq("r:"+id,0,()=>gunReload(o,h,T),{raw:1},front);bq("d:"+id,0,()=>gunDry(o,h),{raw:1},front)}
+function gunSnd(g,k,v,T,rate){try{if(!g)return;v=v==null?1:v;const id=g.id||g.n;
+if(k==="fire"){if(bplay(["f0:"+id,"f1:"+id],v*GUN_VOL,(.97+Math.random()*.06)*(rate||1))){Echo.send();return}}
+else if(k==="rl"){if(bplay(["r:"+id],v,rlRate(g,T)))return}
 else if(bplay(["d:"+id],v,1))return;
 gunBake(g,true);gunLive(g,k,v,T)}catch(e){}}
-function knBake(k,front){if(!SB.on||!k)return;for(const m of["swing","throw","hit","stick"])for(let i=0;i<(m==="swing"||m==="hit"?2:1);i++)bq("n:"+k.n+":"+m+i,.7,()=>knLive(k,m,1),{wet:.07},front)}
+function knBake(k,front){if(!SB.on||!k)return;for(const m of["swing","throw","hit","stick"])for(let i=0;i<(m==="swing"||m==="hit"?2:1);i++)bq("n:"+k.n+":"+m+i,0,()=>knRaw(k,m,i),{raw:1},front)}
 function knSnd(k,m,v){try{if(!k)return;v=v==null?1:v;if(bplay(["n:"+k.n+":"+m+"0","n:"+k.n+":"+m+"1"],v,.96+Math.random()*.08))return;knBake(k,true);knLive(k,m,v)}catch(e){}}
 function snd(k,vol,rate){try{const v=vol==null?1:vol,r=rate||1;if(bplay(["s:"+k],v,r)){if(k==="boom")Echo.send();return}sndLive(k,vol,rate)}catch(e){}}
 // ----- music: two looping tracks written in code (calm lobby pad, driving battle beat), faded in and out by view -----
@@ -329,12 +283,14 @@ for(let i=0;i<2;i++)note(bass[(b*2+i)%8]*(b>=8&&b<12?1.122:1),t+i*bt/2,.22,.09,"
 note(arp[b%4],t,.3,.012,"square",.004)}
 note(110,0,N*bt-.2,.03,"triangle",1.5,-7);note(110,0,N*bt-.2,.03,"triangle",1.5,7)}
 // boss and corrupted-wave themes
-function musBoss(){const bt=60/150,N=32,rt=[41.2,41.2,43.65,41.2];
-for(let b=0;b<N;b++){const t=b*bt,r=rt[(b>>3)%4];tone(140,.2,"sine",.26,38,t);if(b%2===1){nz(.16,.2,"bandpass",1700,t,800,1.2);tone(180,.1,"triangle",.08,100,t)}
+function musBoss(hard){const bt=60/(hard?168:150),N=32,rt=[41.2,41.2,43.65,41.2];
+for(let b=0;b<N;b++){const t=b*bt,r=rt[(b>>3)%4];tone(140,.2,"sine",.26,38,t);
+if(hard){tone(120,.12,"sine",.18,40,t+bt/2);for(let h=0;h<2;h++)nz(.02,.03,"highpass",9000,t+h*bt/2+bt/4);note(r*8*(b%4===3?1.189:1),t+bt/2,bt*.4,.03,"triangle",.005)}if(b%2===1){nz(.16,.2,"bandpass",1700,t,800,1.2);tone(180,.1,"triangle",.08,100,t)}
 for(let h=0;h<2;h++){nz(.03,.05,"highpass",7500,t+h*bt/2);note(r,t+h*bt/2,bt*.45,.12,"sawtooth",.003)}
 if(b%4===0)nz(.38,.08,"highpass",5000,t,2500);if(b%8===7)for(let q=0;q<4;q++)tone(110-q*12,.14,"sine",.2,50,t+q*bt/4);
 if(b%4===0){note(r*4,t,bt*1.5,.045,"sawtooth",.01);note(r*4*1.06,t,bt*1.5,.04,"sawtooth",.01,12)}}
 note(82.4,0,N*bt-.2,.04,"sawtooth",1.8,-10);note(87.3,0,N*bt-.2,.025,"sawtooth",2.2,10)}
+const musBoss2=()=>musBoss(true); // a boss in its next phase
 function musCorrupt(){const bt=60/90,N=32,rn=prng(666);
 for(let b=0;b<N;b++){const t=b*bt;if(b%4===0){tone(70,.14,"sine",.3,36,t);tone(64,.16,"sine",.25,34,t+.34)}
 if(b%2===1)nz(.3,.05,"bandpass",600+rn()*1200,t,200,3)}
@@ -451,23 +407,32 @@ yield;
 if(S.vinyl&&b%2===0)for(let q=0;q<10;q++)nz(.012,.012,"highpass",3000+rn()*3000,rn()*bar*2+t0)}}
 // bake settings per disc: 8 bars at the disc's tempo
 const discDur=(d,bat)=>(bat?16:8)*4*60/(bat?d.bb:d.bl);
-const STDM={lobby:[60/84*32,musLobby,.15],battle:[60/126*16,musBattle,.1],boss:[60/150*32,musBoss,.1],corrupt:[60/90*32,musCorrupt,.2]};
-setInterval(()=>{try{Mus.guard()}catch(e){}},700);
-const MB={lobby:.55,battle:.4,boss:.42,corrupt:.5},RT={lobby:.045,battle:.07,boss:.075,corrupt:.06}; // base volume and the loudness each kind is levelled to
-const Mus={want:"lobby",prev:null,pl:null,
+const STDM={lobby:[60/84*32,musLobby,.15],battle:[60/126*16,musBattle,.1],boss:[60/150*32,musBoss,.1],boss2:[60/168*32,musBoss2,.1],corrupt:[60/90*32,musCorrupt,.2]};
+setInterval(()=>{try{Mus.guard()}catch(e){}Bed.sync()},700);
+const MB={lobby:.55,battle:.4,boss:.42,boss2:.46,corrupt:.5},RT={lobby:.045,battle:.07,boss:.075,boss2:.085,corrupt:.06}; // base volume and the loudness each kind is levelled to
+const FIGHT=["battle","boss","boss2","corrupt"];
+const Mus={want:"lobby",prev:null,pl:null,hot:0, // hot: seconds since a hit was given or taken still counting (hitMark and dmgFlash set it, musTick runs it down)
+phase(){if(this.want!=="boss2")this.set("boss2")}, // a boss reached its next phase
+end(){this.hot=0;this.inten(.3)}, // a match is over: the calm level of a fight with nobody near
 set(n){this.prev=null;this.want=n;this.stamp=performance.now();if(n==="lobby")this.inten(1);this.go()},
-view(v){const g=v===""||v==="ps"||v==="end";if(!g)this.set("lobby");else if(!["battle","boss","corrupt"].includes(this.want))this.set("battle")},
+view(v){const g=v===""||v==="ps"||v==="end";if(!g)this.set("lobby");else if(!FIGHT.includes(this.want))this.set("battle")},
 // watchdog: only the current track may ever sound. Anything else that is still playing after a switch is stopped.
 // watchdog: exactly one music track may ever sound. Anything else is stopped, and the right track is retried until the audio engine is unlocked.
 guard(){if(!SB.on||this.busy)return;const cur=this.pl;this.killOthers(cur&&cur.h);try{if(cur&&cur.h){(cur.h._sounds||[]).forEach(s=>{if(s._id!==cur.id)cur.h.stop(s._id)})}}catch(e){}
-const pl=document.body.classList.contains("playing");if(pl&&!["battle","boss","corrupt"].includes(this.want))this.set("battle");else if(!pl&&(view==="lobby"||view==="pg")&&this.want!=="lobby")this.set("lobby");else this.go()},
+const pl=document.body.classList.contains("playing");if(pl&&!FIGHT.includes(this.want))this.set("battle");else if(!pl&&(view==="lobby"||view==="pg")&&this.want!=="lobby")this.set("lobby");else this.go()},
 killOthers(keep){for(const k in SB.h){if(k.slice(0,2)!=="m:")continue;const x=SB.h[k];if(x&&x.h&&x.h!==keep){try{x.h.stop()}catch(e){}}}},
-resolve(n){if(this.prev)return this.prev.id+":"+this.prev.kind;if(n==="boss"||n==="corrupt")return n;const d=I(S[n==="lobby"?"mh":"mm"]);return d&&d.id!=="u0"?d.id+":"+n:n},
+resolve(n){if(this.prev)return this.prev.id+":"+this.prev.kind;if(n==="boss"||n==="boss2"||n==="corrupt")return n;const d=I(S[n==="lobby"?"mh":"mm"]);return d&&d.id!=="u0"?d.id+":"+n:n},
 ensure(key,how){const kk="m:"+key;if(SB.h[kk]||SB.pend[kk]||!SB.on)return;const p=key.split(":"),at=how===undefined?true:how; // at: true = bake it next (wanted now), "soon" = in line
 if(p.length===1){const s=STDM[key];if(s)bq(kk,s[0],s[1],{wet:s[2],loop:1},at)}
 else{const d=I(p[0]),bat=p[1]==="battle";if(d)bq(kk,discDur(d,bat),()=>songMix(d,bat),{wet:bat?.1:.18,loop:1},at)}},
 vol(key){const kd=key.split(":").pop(),st=SB.stat["m:"+key],k=st&&st[1]>.002?clamp(RT[kd]/st[1],.2,2.4):1;return S.mvol*MB[kd]*k},
+// the one switch where both songs sound at once: the boss track hands over to the harder one, and keeps playing until that one is baked
+cross(key,p){const x=SB.h["m:"+key];if(!x||!x.ok){this.ensure(key);try{p.h.volume(this.vol(p.n),p.id)}catch(e){}return} // the slider still moves the track that is playing
+if(!(window.Howler&&Howler.ctx&&Howler.ctx.state==="running"))return;
+this.busy=true;const id=x.h.play();x.h.volume(0,id);x.h.fade(0,this.vol(key),900,id);musRoute(x.h,id);try{p.h.fade(p.h.volume(p.id),0,900,p.id)}catch(e){}this.pl={n:key,h:x.h,id};
+setTimeout(()=>{try{p.h.stop()}catch(e){}this.busy=false;this.go()},950)},
 go(){if(!SB.on||this.busy)return;const key=this.resolve(this.want),on=key&&S.mvol>0,p=this.pl;
+if(p&&on&&key==="boss2"&&p.n!==key)return this.cross(key,p);
 if(p&&(!on||p.n!==key)){ // fade the old song out completely, only then may the next one start
 this.pl=null;this.busy=true;try{p.h.fade(p.h.volume(p.id),0,450,p.id)}catch(e){}
 setTimeout(()=>{try{p.h.stop()}catch(e){}this.busy=false;this.go()},500);return}
@@ -481,6 +446,26 @@ const id=x.h.play();x.h.volume(0,id);x.h.fade(0,this.vol(key),1200,id);this.pl={
 inten(k){const f=musF();if(!f)return;const hz=Tune.n("snd.musLo",700,200,4000)*Math.pow(20000/Tune.n("snd.musLo",700,200,4000),clamp(k,0,1));f.frequency.setTargetAtTime(Math.min(20000,hz),Howler.ctx.currentTime,k>(this.ik||0)?.6:1.8);this.ik=k}};
 let MUSF=null;function musF(){try{if(!MUSF&&window.Howler&&Howler.ctx&&Howler.masterGain){MUSF=Howler.ctx.createBiquadFilter();MUSF.type="lowpass";MUSF.frequency.value=20000;MUSF.Q.value=.5;MUSF.connect(Howler.masterGain)}}catch(e){}return MUSF}
 function musRoute(h,id){try{const s=h._soundById(id),n=s&&s._node,f=musF();if(!n||!f)return;n.disconnect();n.connect(f)}catch(e){}}
+// <bed> one quiet loop of the current map behind the fight: built by js/02c-sfxsynth.js a layer per slice, only once the game is playable and only when
+// it is going to be heard, and thrown away when a map of another kind comes (Echo.key names the map). It runs through Howler's master, so Volume and the muffle apply; Effects scales it
+const BED_SR=22050,BED_VOL=.5;
+const Bed={kind:"",x:null,id:null,v:0,
+sync(){try{if(!SB.on||SB.hold)return;
+const kind=S.gfx<4?SfxSynth.bedFor(Echo.key):""; // none on Potato
+if(this.x&&kind!==this.kind)this.drop();
+if(!kind||!(S.vol>0&&S.evol>0)||document.hidden||!document.body.classList.contains("playing")){this.hush();return}
+const x=this.x;if(!x){this.load(kind);return}
+const v=Math.min(1,BED_VOL*Tune.n("snd.bed",1,0,2))*S.evol;
+if(this.id!==null){if(v!==this.v){this.v=v;x.h.volume(v,this.id)}return} // the slider moved under the running loop
+if(!x.ok||Howler.ctx.state!=="running")return; // never queue a play while the browser has audio locked
+const id=this.id=x.h.play();this.v=v;x.h.volume(0,id);x.h.fade(0,this.v,1500,id)}catch(e){}},
+hush(){const x=this.x,id=this.id;if(id===null)return;this.id=null;x.h.fade(this.v,0,250,id);setTimeout(()=>{try{x.h.stop(id)}catch(e){}},300)},
+drop(){const x=this.x;this.x=null;this.id=null;this.kind="";if(x&&x.h)try{x.h.unload()}catch(e){}},
+async load(kind){const x=this.x={ok:false,h:null};this.kind=kind;try{let d;
+await slicedRun((function*(){d=yield*SfxSynth.bedSteps(kind,{sr:BED_SR,secs:10,seed:1})})());if(this.x!==x)return;
+const url=await wavOf({sampleRate:BED_SR,getChannelData:()=>d},true),done=()=>{try{URL.revokeObjectURL(url)}catch(e){}};if(this.x!==x){done();return}
+x.h=new Howl({src:[url],format:["wav"],loop:true,onload(){x.ok=true;done()},onloaderror:done});howlerOut()}catch(e){}}};
+// </bed>
 // ----- game-side helpers -----
 let hbT=0,ksN=0,ksT=0,hvT=0,hvL=null;
 function lowHp(){const n=performance.now();if(n>hbT){hbT=n+420+P.hp*20;snd("beat",.9)}}
@@ -489,19 +474,19 @@ function streakSnd(){const n=performance.now();ksN=n-ksT<4000?ksN+1:1;ksT=n;if(k
 // own sounds and the battle tune, then the rest of the sound table (these wait for idle gaps). The whole gun and knife catalogue and the boss tunes come a few seconds later (a gun nobody has fired yet is
 // baked the first time it is used, and plays from the live synth until then). Nothing is baked until startBaking(): js/11-main-loop.js calls it on the playable frame.
 const UISND=["ui","hover","tab","pick","err","equip","swap","open","shut","clear","coin","chest","lvl","quest","go"];
-const COMBATSND=["kill","head","hit","hurt","step","tick","jump","djump","land","ammo","rico","shell","whoosh","heal","spd","spawn","beat","dth","win","lose","emote"];
-const MODESND={waves:["roar","growl","horn","boom","slam"]};
+const COMBATSND=["kill","head","hit","hurt","step","tick","jump","djump","land","ammo","whoosh","heal","spd","spawn","beat","dth","win","lose","emote"];
+const MODESND={waves:["roar","growl","horn","riser","boom","slam","claw","mwind","mslam","mrise","splat","spit","mdie","cdie","elite"]};
 function primeSnd(){
 if(!SB.on)return;
-const fx={ui:[.25],hover:[.15],tab:[.2],pick:[.4],win:[.9],lose:[1],dth:[1.7],kill:[.5],head:[.5],hit:[.3],hurt:[.4],sh:[.5],rl:[.6],jump:[.3],djump:[.3],land:[.3],step:[.15],tick:[.15],go:[.45],emote:[.35],chest:[.9],lvl:[.9],quest:[.9],coin:[.6],pour:[.7],beat:[.4],boom:[.9],slam:[.7],roar:[1.1],growl:[.6],horn:[.9],clear:[1],err:[.4],equip:[.4],swap:[.35],whoosh:[.4],open:[.35],shut:[.3],ammo:[.35],heal:[.45],spd:[.45],spawn:[.7],rico:[.35],shell:[.3],mk2:[.4],mk3:[.5],mk4:[.6],mk5:[.7],rev0:[.7],rev1:[.8],rev2:[1],rev3:[1.2],rev4:[1.5],rev5:[1.8]};
-const queued=new Set(),sfx=(k,at)=>{if(queued.has(k)||!SND[k])return;queued.add(k);bq("s:"+k,SDUR[k]||(fx[k]?fx[k][0]:.7),()=>SND[k](1,1),{wet:/^(ui|hover|tab|step|tick|jump|djump|land)$/.test(k)?0:.12},at)};
+const fx={ui:[.25],hover:[.15],tab:[.2],pick:[.4],win:[.9],lose:[1],dth:[1.7],kill:[.5],head:[.5],hit:[.3],hurt:[.4],sh:[.5],rl:[.6],jump:[.3],djump:[.3],land:[.3],step:[.15],tick:[.15],go:[.45],emote:[.35],chest:[.9],lvl:[.9],quest:[.9],coin:[.6],pour:[.7],beat:[.4],boom:[.9],slam:[.7],roar:[1.1],growl:[.6],horn:[.9],clear:[1],err:[.4],equip:[.4],swap:[.35],whoosh:[.4],open:[.35],shut:[.3],ammo:[.35],heal:[.45],spd:[.45],spawn:[.7],mk2:[.4],mk3:[.5],mk4:[.6],mk5:[.7],rev0:[.7],rev1:[.8],rev2:[1],rev3:[1.2],rev4:[1.5],rev5:[1.8]};
+const queued=new Set(),sfx=(k,at)=>{if(queued.has(k)||!SND[k])return;queued.add(k);if(RAW[k]){bq("s:"+k,0,RAW[k],{raw:1},at);return}bq("s:"+k,SDUR[k]||(fx[k]?fx[k][0]:.7),()=>SND[k](1,1),{wet:/^(ui|hover|tab|step|tick|jump|djump|land)$/.test(k)?0:.12},at)};
 UISND.forEach(k=>sfx(k,"now"));
 bq("m:lobby",60/84*32,musLobby,{wet:.15,loop:1},"now");try{Mus.ensure(Mus.resolve("lobby"),"now")}catch(e){}
 try{gunBake(I(eq().g)||G[0],"now");knBake(curKn(),"now")}catch(e){}
 COMBATSND.concat(MODESND[typeof mode==="string"?mode:""]||[]).forEach(k=>sfx(k,"soon"));
 bq("m:battle",60/126*16,musBattle,{wet:.1,loop:1},"soon");try{Mus.ensure(Mus.resolve("battle"),"soon")}catch(e){}
 for(const k in SND)sfx(k,"soon");
-setTimeout(()=>{try{G.forEach(g=>gunBake(g));KN.forEach(k=>knBake(k));Mus.ensure("boss",false);Mus.ensure("corrupt",false)}catch(e){}},3500);
+setTimeout(()=>{try{G.forEach(g=>gunBake(g));KN.forEach(k=>knBake(k));Mus.ensure("boss",false);Mus.ensure("boss2",false);Mus.ensure("corrupt",false)}catch(e){}},3500);
 setTimeout(startBaking,8000)} // safety net: the playable frame normally starts the baking long before this
 document.addEventListener("pointerover",e=>{const t=e.target.closest&&e.target.closest("button,.mode,.slot,.th,.puc,[data-a]");if(!t||t===hvL)return;hvL=t;const n=performance.now();if(n-hvT<70||(view===""&&!menuOpen))return;hvT=n;snd("hover",.85)},true);
 let rangeK=-1; // the knife being inspected in the shooting range (-1 = the equipped one)
@@ -631,6 +616,6 @@ if(e.corr)Fx.burst({x:q.x,y:q.y+1,z:q.z},0xb050ff,14,6,.1,3,16);snd(e.corr?"cdie
 const flash=(t,ms)=>{const m=$("msg");m.textContent=t;m.classList.remove("pop");void m.offsetWidth;m.classList.add("pop");clearTimeout(flash.t);flash.t=setTimeout(()=>{m.textContent="";m.classList.remove("pop")},ms||1600)};
 let hmT=0,dmgT=0;
 // hitmarker pops out and settles; a kill shows a bigger, longer one
-const hitMark=(head,kill)=>{const h=$("hm");h.classList.toggle("hd",!!head);h.classList.remove("pop","kl");void h.offsetWidth;h.classList.add(kill?"kl":"pop");h.style.opacity=1;clearTimeout(hmT);hmT=setTimeout(()=>h.style.opacity=0,kill?260:120)};
-const dmgFlash=()=>{const d=$("dmg");d.style.opacity=1;clearTimeout(dmgT);dmgT=setTimeout(()=>d.style.opacity=0,140)};
+const hitMark=(head,kill)=>{Mus.hot=4;const h=$("hm");h.classList.toggle("hd",!!head);h.classList.remove("pop","kl");void h.offsetWidth;h.classList.add(kill?"kl":"pop");h.style.opacity=1;clearTimeout(hmT);hmT=setTimeout(()=>h.style.opacity=0,kill?260:120)};
+const dmgFlash=()=>{Mus.hot=4;const d=$("dmg");d.style.opacity=1;clearTimeout(dmgT);dmgT=setTimeout(()=>d.style.opacity=0,140)};
 function toast(t,ms){const c=$("toasts"),d=document.createElement("div");d.className="toast";d.textContent=t;c.appendChild(d);setTimeout(()=>{d.classList.add("out");setTimeout(()=>d.remove(),400)},ms||2600);while(c.children.length>4)c.firstChild.remove()}

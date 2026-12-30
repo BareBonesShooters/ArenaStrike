@@ -924,7 +924,7 @@ const sGrp=(h,rows)=>`<section class="sgrp pg-sec" id="${sSlug(h)}" tabindex="-1
 function settingsHTML(head){const o=S.opt||{},sel=(i,lab,opts,cur)=>`<select data-i="${i}" aria-label="${lab}">${opts.map(([v,t])=>`<option value="${v}"${String(cur)===String(v)?" selected":""}>${t}</option>`).join("")}</select>`,rng=(i,lab,mn,mx,st,v)=>`<input type="range" min="${mn}" max="${mx}" step="${st}" value="${v}" data-i="${i}" aria-label="${lab}">`,bob=S.bob==null?1:S.bob;
 const G=[
 ["Aim",[sRow("Mouse sensitivity",rng("sens","Mouse sensitivity",.3,2.5,.05,S.sens),["sens",S.sens.toFixed(2)]),sRow("Scoped sensitivity",rng("ssens","Scoped sensitivity",.4,1.6,.05,S.ssens),["ssens",S.ssens.toFixed(2)]),sRow("Field of view",rng("fov","Field of view",60,100,1,S.fov||75),["fov",Math.round(S.fov||75)+"°"]),sRow("Aim down sights",sel("scope","Aim down sights mode",[["toggle",kw("Toggle (click on / off)","Toggle (tap AIM on / off)")],["hold",kw("Hold (must hold right-click)","Hold (keep AIM pressed)")]],o.scopeToggle!==false?"toggle":"hold"))]],
-["Sound",[sRow("Volume",rng("vol","Volume",0,1,.05,S.vol),["vol",Math.round(S.vol*100)+"%"]),sRow("Music",rng("mvol","Music volume",0,1,.05,S.mvol),["mvol",Math.round(S.mvol*100)+"%"])]],
+["Sound",[sRow("Volume",rng("vol","Volume",0,1,.05,S.vol),["vol",Math.round(S.vol*100)+"%"]),sRow("Music",rng("mvol","Music volume",0,1,.05,S.mvol),["mvol",Math.round(S.mvol*100)+"%"]),sRow("Effects",rng("evol","Effects volume",0,1,.05,S.evol),["evol",Math.round(S.evol*100)+"%"])]],
 ["Performance",[gfxSel(),sRow("Frame rate limit",sel("fps","Frame rate limit",[["","Default (60 on phones, no limit on computers)"],["none","No limit"],["60","60 fps"],["30","30 fps (cooler, longer battery)"]],PerfPolicy.fpsOption(o))),sRow("Battery saver",sel("bsave","Battery saver",[["auto","Auto (30 fps when the battery is low)"],["on","Always on (30 fps)"],["off","Off"]],o.bsave==="on"||o.bsave==="off"?o.bsave:"auto"))]],
 ["Comfort",[sRow("Comfort mode",sel("comfort","Comfort mode",[["0","Off"],["1","On (no camera shake, head bob, FOV kick or screen flashes)"]],S.comfort?"1":"0")),sRow("Head bob",rng("bob","Head bob strength",0,1.5,.05,bob),["bob",Math.round(bob*100)+"%"])]],
 ["Touch",[sRow("Aim assist",sel("assist","Touch aim assist",[["on","On (aim follows a target a little)"],["off","Off"]],o.assist===false?"off":"on")),sRow("Auto-fire",sel("autofire","Touch auto-fire",[["off","Off"],["on","On (shoots while the crosshair is on an enemy)"]],o.autoFire?"on":"off")),sRow("Gyro aiming",sel("gyro","Gyro aiming",[["off","Off"],["on","On (turn the phone to aim)"],["ads","Only while aiming down sights"]],o.gyro||"off")),
@@ -1272,6 +1272,7 @@ bsave(t){if(!S.opt||typeof S.opt!=="object")S.opt={};S.opt.bsave=t.value;sv();Q.
 fov(t){S.fov=clamp(Math.round(+t.value||75),60,100);sv();syncSliders()},
 vol(t){setVol(clamp(+t.value,0,1));sv();syncSliders()},
 mvol(t){S.mvol=clamp(+t.value,0,1);Mus.go();sv();syncSliders()},
+evol(t){setEvol(clamp(+t.value,0,1));sv();syncSliders()},
 gfx(t){Q.pick(t.value);syncSliders();toast(t.value==="auto"?"Graphics set to Auto ("+QL[S.gfx].n+" for "+(HW.name||"this device")+")":"Graphics set to "+QL[S.gfx].n+". Scenery detail updates next match")},
 gyro(t){if(!S.opt||typeof S.opt!=="object")S.opt={};const v=t.value;if(v==="off"){S.opt.gyro="off";sv();toast("Gyro aiming off");return}
 Gyro.enable().then(ok=>{if(ok){S.opt.gyro=v;sv();toast(v==="ads"?"Gyro aiming while aiming down sights":"Gyro aiming on")}else{S.opt.gyro="off";t.value="off";sv();toast("Motion sensors are not available or were not allowed")}})},
@@ -1286,11 +1287,11 @@ function paintRanges(){document.querySelectorAll("input[type=range]").forEach(pa
 document.addEventListener("input",e=>{if(e.target.type==="range")paintRange(e.target)},true);
 function syncSliders(){
 document.querySelectorAll('[data-i="sens"]').forEach(i=>{if(+i.value!==S.sens)i.value=S.sens});document.querySelectorAll('[data-i="ssens"]').forEach(i=>{if(+i.value!==S.ssens)i.value=S.ssens});
-document.querySelectorAll('[data-i="vol"]').forEach(i=>{if(+i.value!==S.vol)i.value=S.vol});document.querySelectorAll('[data-i="mvol"]').forEach(i=>{if(+i.value!==S.mvol)i.value=S.mvol});
+document.querySelectorAll('[data-i="vol"]').forEach(i=>{if(+i.value!==S.vol)i.value=S.vol});document.querySelectorAll('[data-i="mvol"]').forEach(i=>{if(+i.value!==S.mvol)i.value=S.mvol});document.querySelectorAll('[data-i="evol"]').forEach(i=>{if(+i.value!==S.evol)i.value=S.evol});
 document.querySelectorAll('[data-sv="sens"]').forEach(s=>s.textContent=S.sens.toFixed(2));document.querySelectorAll('[data-sv="ssens"]').forEach(s=>s.textContent=S.ssens.toFixed(2));
 document.querySelectorAll('[data-i="gfx"]').forEach(s=>{const v=S.auto?"auto":String(S.gfx);if(s.value!==v)s.value=v;s.options[0].textContent=S.auto?"Auto ("+QL[S.gfx].n+")":"Auto"});
 document.querySelectorAll('[data-sv="fov"]').forEach(s=>s.textContent=Math.round(S.fov||75)+"°");document.querySelectorAll('[data-sv="bob"]').forEach(s=>s.textContent=Math.round((S.bob==null?1:S.bob)*100)+"%");document.querySelectorAll('[data-i="bob"]').forEach(i=>{if(+i.value!==S.bob&&S.bob!=null)i.value=S.bob});
-document.querySelectorAll('[data-sv="vol"]').forEach(s=>s.textContent=Math.round(S.vol*100)+"%");document.querySelectorAll('[data-sv="mvol"]').forEach(s=>s.textContent=Math.round(S.mvol*100)+"%");
+document.querySelectorAll('[data-sv="vol"]').forEach(s=>s.textContent=Math.round(S.vol*100)+"%");document.querySelectorAll('[data-sv="mvol"]').forEach(s=>s.textContent=Math.round(S.mvol*100)+"%");document.querySelectorAll('[data-sv="evol"]').forEach(s=>s.textContent=Math.round(S.evol*100)+"%");
 paintRanges();
 const adsT=!(S.opt&&S.opt.scopeToggle===false);document.querySelectorAll('[data-a="ads"]').forEach(b=>{const on=(b.dataset.v==="toggle")===adsT;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
 document.querySelectorAll('[data-i="scope"]').forEach(s=>{const v=(S.opt&&S.opt.scopeToggle===false)?"hold":"toggle";if(s.value!==v)s.value=v})}

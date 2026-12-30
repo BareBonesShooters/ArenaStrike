@@ -184,7 +184,7 @@ const dip=clamp(spring(P.ldS,0,130,11,dt),-.08,.45),rk=spring(P.rkS,P.rk,Tune.n(
 // head-bob strength is a setting (0 = off); scoped aim keeps only a trace of it
 const spd=Math.hypot(P.vx,P.vz),bobK=S.comfort?0:(S.bob==null?1:S.bob)*(scoped?.25:1),amp=P.gr&&!lockd&&!P.mantle?Math.min(1,spd/8):0;
 P.bobA+=(amp-P.bobA)*Math.min(1,dt*8);const o=P.bobPh;P.bobPh+=dt*spd*1.15*(P.gr?1:0);
-if(P.bobA>.3&&Math.floor(P.bobPh/Math.PI)!==Math.floor(o/Math.PI))snd(P.y>.3?"stepw":(THEMES[WORLD.theme]||{}).snow?"steps":"step",(.5+P.bobA*.3)*(1-.65*P.crouch));
+if(P.bobA>.3&&Math.floor(P.bobPh/Math.PI)!==Math.floor(o/Math.PI))snd(stepKind(P.y),(.2+P.bobA*.12)*(1-.65*P.crouch));
 const bobY=Math.sin(P.bobPh*2)*.034*P.bobA*bobK,bobX=Math.cos(P.bobPh)*.022*P.bobA*bobK,cs=Math.cos(P.yaw),sn=Math.sin(P.yaw);
 let lift=0,mp=0,rollT=-(inp?inp.s:0)*.014*Math.min(1,spd/6);
 // mantle: the view dips toward the ledge as the arms take the weight, then rises over it

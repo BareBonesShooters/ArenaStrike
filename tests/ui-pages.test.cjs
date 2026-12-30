@@ -268,7 +268,7 @@ test("settingsNav: one entry per group, nothing for a single group, and it escap
 });
 test("Settings keeps every control: the data-i set, rebind, keyreset, tclay, devaccess, devlock and the account hooks", () => {
   const body = fnSrc("settingsHTML") + fnSrc("pSettings");
-  for (const i of ["sens", "ssens", "bob", "comfort", "fps", "bsave", "fov", "vol", "mvol", "gfx", "gyro", "cb", "assist", "autofire", "scope"]) assert.ok(body.includes('"' + i + '"') || body.includes('data-i="' + i + '"') || src.includes('data-i="' + i + '"'), "data-i " + i);
+  for (const i of ["sens", "ssens", "bob", "comfort", "fps", "bsave", "fov", "vol", "mvol", "evol", "gfx", "gyro", "cb", "assist", "autofire", "scope"]) assert.ok(body.includes('"' + i + '"') || body.includes('data-i="' + i + '"') || src.includes('data-i="' + i + '"'), "data-i " + i);
   for (const a of ["rebind", "keyreset", "tclay", "devaccess", "devlock"]) assert.ok(src.includes('data-a="' + a + '"') || src.includes("data-a=\\\"" + a) || new RegExp("data-a=[\"\\\\]*" + a).test(src), "data-a " + a);
   assert.match(fnSrc("settingsHTML"), /const nav=head\?"":settingsNav/, "the nav is built only on the Settings page, not in the Help embed");
 });

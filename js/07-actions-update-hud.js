@@ -77,7 +77,7 @@ if(!gPrevRing){gPrevRing=new T.Mesh(new T.RingGeometry(7.2,7.55,48),new T.MeshBa
 gPrevRing.position.set(land.x,.08,land.z);gPrevRing.material.opacity=.35+.2*Math.sin(performance.now()/180)}
 function throwGrenade(){
 if(!isGame()||P.dead>0||P.fz>0||P.grenCD>0||mode==="parkour"||mode==="range")return;
-P.grenCD=4.5;qAdd("gren",1);snd("sh",.9,.55);flash("Grenade!",700);clearGrenPrev();grenAim=false;
+P.grenCD=4.5;qAdd("gren",1);snd("toss",.8);flash("Grenade!",700);clearGrenPrev();grenAim=false;
 const dir=new T.Vector3(-Math.sin(P.yaw)*Math.cos(P.pitch),Math.sin(-P.pitch)+.35,-Math.cos(P.yaw)*Math.cos(P.pitch)).normalize();
 const g=new T.Mesh(new T.SphereGeometry(.18,10,8),new T.MeshBasicMaterial({color:0x3a3a3a}));
 g.position.set(P.x+dir.x*.6,P.y+1.4+dir.y*.4,P.z+dir.z*.6);sc.add(g);
@@ -158,7 +158,7 @@ d=Math.max(.35,d);dist=dist==null||d<dist?d:dist+(d-dist)*Math.min(1,dt*(ads?10:
 P.ldS=P.ldS||{x:0,v:0};P.rkS=P.rkS||{x:0,v:0};if(P.landDip>0){P.ldS.v+=P.landDip*Tune.n("cam.land",13,0,40);P.landDip=0}
 const dip=clamp(spring(P.ldS,0,130,11,dt),-.08,.45)*.5,rk=spring(P.rkS,P.rk,Tune.n("cam.recoilK",320,60,900),24,dt);
 const amp=P.gr&&!lockd&&!P.mantle?Math.min(1,spd_()/8):0;P.bobA+=(amp-P.bobA)*Math.min(1,dt*8);const o=P.bobPh;P.bobPh+=dt*spd_()*1.15*(P.gr?1:0);
-if(P.bobA>.3&&Math.floor(P.bobPh/Math.PI)!==Math.floor(o/Math.PI))snd("step",(.5+P.bobA*.3)*(1-.65*P.crouch));
+if(P.bobA>.3&&Math.floor(P.bobPh/Math.PI)!==Math.floor(o/Math.PI))snd(stepKind(P.y),(.2+P.bobA*.12)*(1-.65*P.crouch));
 cam.position.set(px+bx*dist,Math.max(cy+.3,hy+by*dist)-dip,pz+bz*dist);
 cam.rotation.set(P.pitch+rk*.6,P.yaw,0,"YXZ")}
 const spd_=()=>Math.hypot(P.vx,P.vz),ads_=()=>scoped&&slot===0;
@@ -215,10 +215,24 @@ const h=tg.length?rc.intersectObjects(tg,false)[0]:null,on=!!h&&h.distance<rayWo
 if(on&&isTouch())for(const e of E)if(e.hp>0&&e.g.userData.hit.includes(h.object)){aimTgt=e;break}}
 // touch aim assist (phones only, never against other players): while the crosshair is on an enemy it drifts with that enemy a little,
 // so a moving target does not slide off a thumb-steered aim. Optional auto-fire shoots while the crosshair stays on one.
-// how hard the fight is right now, for the music: Monster Rush starts each wave muffled and opens up as monsters pile in; a boss or low health
-// pushes it to full; the break between waves settles back down. Other modes play the music fully open.
-let musT=0;function musLevel(){if(mode!=="waves")return 1;let n=0,boss=false;for(const e of E)if(e.t==="mon"&&e.hp>0){n++;if(e.boss)boss=true}
+// <mus-level> how hard the fight is right now, for the music (0 calm .. 1 full). Monster Rush starts each wave muffled and opens up as monsters pile in; a boss
+// or low health pushes it to full; the break between waves settles back down. In the other fights a near enemy, a hit given or taken in the last 4 s (Mus.hot),
+// low health and match point each open it further, and it drops between rounds. Parkour and the range have no fight, so their music stays open.
+function matchPoint(){if(!PT.on)return myS===GOAL-1||opS===GOAL-1;const end=PT.goal-1;let mine=PT.me?PT.me.kills|0:0,best=0,theirs=0;
+if(PM_MODES[PT.mode]&&PM_MODES[PT.mode].team){for(const r of PT.remotes.values())if(r.team===PT.team)mine+=r.kills|0;else theirs+=r.kills|0;best=theirs}else for(const r of PT.remotes.values())best=Math.max(best,r.kills|0);
+return mine===end||best===end}
+let musT=0;function musLevel(){
+if(mode==="waves"){let n=0,boss=false;for(const e of E)if(e.t==="mon"&&e.hp>0){n++;if(e.boss)boss=true}
 if(boss)return 1;if(wn>0&&!n)return .12;return clamp(.3+n/(5+wave*.6)*.6+(P.hp<P.max*.35?.3:0),0,1)}
+if(mode==="parkour"||mode==="range")return 1;
+const cu=CustomBattle.active;
+if(cu&&!CustomBattle.joined)return CustomBattle.fighting?.65:.3; // watching from above
+if(!cu&&(P.dead>0||rL>0||P.fz>0)){Mus.hot=0;return .12} // between rounds (Custom Battles have none, and may hold a stale rL)
+const near=o=>Math.hypot(o.g.position.x-P.x,o.g.position.z-P.z)<20;
+const close=E.some(e=>e.hp>0&&!(e.custom&&e.team===CustomBattle.playerTeam)&&near(e))||[...PT.remotes.values()].some(r=>r.init&&!r.dead&&r.hp>0&&!Party.friendly(r)&&near(r));
+return clamp(.3+(close?.35:0)+(Mus.hot>0?.3:0)+(P.hp<P.max*.35?.3:0)+(!cu&&matchPoint()?.2:0),0,1)}
+function musTick(dt){Mus.hot=Math.max(0,Mus.hot-dt);musT-=dt;if(musT<=0){musT=.25;try{Mus.inten(musLevel())}catch(e){}}}
+// </mus-level>
 let aimTgt=null;const isTouch=()=>document.body.classList.contains("touch");
 function aimAssist(dt,g){const e=aimTgt;if(!e||e.hp<=0||PT.on||!isTouch()||(S.opt&&S.opt.assist===false))return;
 const p=e.g.position,dx=cam.position.x-p.x,dz=cam.position.z-p.z,hd=Math.hypot(dx,dz)||1,want=Math.atan2(dx,dz);let er=want-P.yaw;er=Math.atan2(Math.sin(er),Math.cos(er));
@@ -228,7 +242,7 @@ if(S.opt&&S.opt.autoFire&&slot===0&&!firing&&A.mag>0)fire()}
 
 // ---------- per-frame game update ----------
 function update(dt){
-if(CustomBattle.active){CustomBattle.update(dt);return}
+if(CustomBattle.active){CustomBattle.update(dt);musTick(dt);if(CustomBattle.joined)enemySteps(dt);return}
 if(mzT>0){mzT-=dt;mzL.intensity=Math.max(0,mzT/.07)*2.6*PLK(16,2);cam.getWorldDirection(fwd);const tm=TP.on()&&TP.mz();if(tm)mzL.position.copy(tm);else mzL.position.copy(cam.position).addScaledVector(fwd,1.6)}else if(mzL.intensity)mzL.intensity=0;
 Aim.frame(dt,scoped);
 const g=cg(),lock=P.fz>0||P.dead>0||rL>0||(mode==="parkour"&&PK.st.celeb>0),K_=K;
@@ -260,7 +274,7 @@ if(grenAim)updateGrenPrev();else if(gPrevMesh)clearGrenPrev();
 if(A.rl>0){A.rl-=dt;if(A.rl<=0)A.mag=g.m}
 P.rk*=Math.exp(-dt*10);P.sp*=Math.exp(-dt*8);
 Aim.spread(clamp(curSpread(g)/Math.tan(cam.fov*.00872665)*innerHeight*.5,3,64));
-probeT-=dt;if(probeT<=0){probeT=.05;aimProbe()}aimAssist(dt,g);musT-=dt;if(musT<=0){musT=.25;try{Mus.inten(musLevel())}catch(e){}}
+probeT-=dt;if(probeT<=0){probeT=.05;aimProbe()}aimAssist(dt,g);musTick(dt);
 if(P.prot>0)P.prot-=dt;if(P.rush>0)P.rush-=dt;if(P.grenCD>0)P.grenCD-=dt;
 // entities
 if(!menuOpen){for(const e of E.slice())e.t==="bot"?botStep(e,dt):monStep(e,dt)}
@@ -269,6 +283,7 @@ for(const m of rT){const u=m.userData;if(u.hf>0){u.hf-=dt;m.rotation.x=Math.sin(
 puStep(dt);if(!menuOpen)projStep(dt);Bul.step(dt);
 // mode flow
 if(PT.on)Party.frame(dt);
+enemySteps(dt);
 if(!PT.on||PT.coop){
 if(mode==="parkour"){PK.frame(dt);pkBodyFrame(dt)}
 if(mode==="waves"){bossHud();corrFrame(dt);Phase.frame(dt);LV.frame(dt);

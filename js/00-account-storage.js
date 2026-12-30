@@ -1,7 +1,7 @@
 // Account progress and device preferences have different lifetimes.
 window.ArenaStorage=(()=>{
  let owner='guest';
- const deviceKeys=['sens','ssens','vol','mvol','gfx','auto','ac','scope'];
+ const deviceKeys=['sens','ssens','vol','mvol','evol','gfx','auto','ac','scope'];
  const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
  const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
  if(!read('arena_guest_v1'))write('arena_guest_v1',read('arena3dv2_device')||read('arena3dv2'));

@@ -24,7 +24,7 @@ window.ArenaAccount=(()=>{
   if(!navigator.onLine)throw last;
   throw TypeError(BLOCKED);
  }
- const deviceKeys=['sens','ssens','vol','mvol','gfx','auto','ac','scope'];
+ const deviceKeys=['sens','ssens','vol','mvol','evol','gfx','auto','ac','scope'];
  let user=null,profile=null,role='player',revision=0,ready=false,dirty=false,busy=false,timer=0,epoch=0,conflict=null,lastSaved='',match=null,matchRun=0,recovery=false,guestSelected=false;
  let message='Connecting to account services…';
  const backupKey=id=>'arena_sync_'+id;

@@ -190,7 +190,7 @@ if(w===true){myS++;tf("kill")}if(w===false)opS++;
 flash(t||(w===true?"Round won":w===false?"Round lost":"Draw"),1500);
 if(myS>=GOAL||opS>=GOAL)return endGame(myS>=GOAL);rL=1.6}
 function endGame(win){
-if(state==="over")return;state="over";try{LV.reset()}catch(e){}{const o=document.getElementById("puov");if(o)o.remove()}menuOpen=false;Aim.release();document.body.classList.remove("playing");clearKeys();
+if(state==="over")return;state="over";try{Mus.end()}catch(e){}try{LV.reset()}catch(e){}{const o=document.getElementById("puov");if(o)o.remove()}menuOpen=false;Aim.release();document.body.classList.remove("playing");clearKeys();
 let b=0,sub="";const me=boardOf(S.name);me.k+=kills;if(win)me.w++;
 const st=[];qAdd("play",1);qAdd("m_"+mode,1);if(win)qAdd("w_"+mode,1);if(PT.on){qAdd("party",1);if(win)qAdd("pwin",1)}
 if(mode==="duel"||mode==="gg"){const bo=boardOf(DF[diff].n);bo.k+=opS;if(!win)bo.w++;
@@ -471,6 +471,24 @@ setMuzzle(g,true);e.mz=.06;g.userData.kick=1;
 botShot(e,d,new T.Vector3(p.x+Math.sin(g.rotation.y)*.7,1.35,p.z+Math.cos(g.rotation.y)*.7),dist,Math.hypot(P.vx,P.vz)*.4+sp*d.spd*.15);
 if(--e.mag<=0){e.rl=BRL;e.burst=0}
 if(e.burst<=0&&e.st==="peek")e.stT=Math.min(e.stT,.3)}}
+// <steps> footsteps of everyone else, placed in the world: bots, monsters and other players step by the ground they cover, and
+// the 3 nearest of those walking are heard. It only listens: nothing here changes how anyone moves.
+const walkers=[];
+// a brute (types 2 and 4) or a boss close by stomps: each footfall sounds at its feet, and a brute's nudges your view. enemySteps leaves a monster to
+// this only on the frames it ran; on other moves (a boss's dash) it gives that one a footstep slot of its own, so nearer walkers cannot silence it
+const stompR=e=>e.boss?16:e.k===2||e.k===4?10:0; // a boss circles about 10 m off, so it counts from further out
+function stomp(e,dist,ph0){const u=e.g.userData,p=e.g.position,R=stompR(e);if(!(dist<R))return;e.stomped=true;if(Math.floor((u.ph||0)/Math.PI)===Math.floor(ph0/Math.PI))return;
+sndAt(stepKind(p.y-(e.hv||0)),p.x,p.y+1,p.z,1,(e.boss?.55:.7)*(.94+Math.random()*.12),Tune.n("snd.stepR",32,8,60));
+if(!S.comfort&&!e.boss)P.landDip+=Tune.n("mon.stompK",.03,0,.1)*(1-dist/R)*(e.k===4?1.4:1)}
+function walker(o,x,y,z,dt,stride,air,dead,rate,ally,floor){const w=o.ft||(o.ft={});stepTrack(w,x,z,dt,stride,air);w.y=y;w.floor=floor;w.dead=dead;w.rate=rate;w.ally=ally;w.d=Math.hypot(x-cam.position.x,z-cam.position.z);walkers.push(w)}
+function enemySteps(dt){walkers.length=0;const range=Tune.n("snd.stepR",32,8,60);
+for(const e of E){const p=e.g.position,cu=!!e.custom,mon=cu?!e.t.human:e.t==="mon",k=cu?e.t.k:e.k,y=p.y-((cu?e.t.hover:e.hv)||0); // cu: a Custom Battles troop, always on the ground
+if(e.stomped){e.stomped=false;e.ft=null;continue}
+walker(e,p.x,y,p.z,dt,mon?1.5*e.g.scale.x:2.2,!!(e.hop||e.lg||e.lp||e.em>0),e.hp<=0,!mon?1:e.boss?.55:k===2||k===4?.7:k===1||k===3?1.2:1,cu&&e.team===CustomBattle.playerTeam,cu?0:y);
+e.ft.heavy=!cu&&mon&&Math.hypot(p.x-P.x,p.z-P.z)<stompR(e)}
+for(const r of PT.remotes.values()){const p=r.g.position;walker(r,p.x,p.y,p.z,dt,2.2,p.y-floorAt(p.x,p.z,p.y+1.2)>.4,!r.init||r.dead||r.hp<=0,1,!!(PT.coop||Party.friendly(r)),p.y)}
+for(const w of stepEmitters(walkers,range))if(w.due)sndAt(stepKind(w.floor),w.x,w.y+1,w.z,1,w.rate*(.94+Math.random()*.12),range)}
+// </steps>
 // spitter globs travel and can be dodged
 const projs=[];let SPG=null,SPM=null;
 function spit(x,y,z,dmg,dist,col){col=col||0x66ff44;
@@ -522,8 +540,8 @@ e.lgc=(e.lgc==null?1+rnd()*2:e.lgc)-dt;if(!rng&&!e.wu&&(e.k===0||e.k===3||e.k===
 if(!rng){if(e.wu>0){e.wu-=dt;u.kick=Math.max(u.kick,.7);if(e.wu<=0)monStrike(e)}else if(dist<1.9&&e.cd<=0&&los(p.x,1.2,p.z,P.x,P.y+1.2,P.z)){e.cd=e.k===4?1.2:.9;e.wu=e.k===4?.4:e.k===3?.14:e.k===2?.34:.24;monWind(e)}}
 if(rng&&dist<(gh?28:24)&&e.cd<=0&&los(p.x,1.5,p.z,P.x,P.y+1.4-.5*P.crouch,P.z)){if(gh){e.cd=(e.k===1?1.3:e.k===4?2.8:2.1)+rnd()*.8;u.kick=1;spit(p.x,1.5,p.z,e.dmg*.8,dist,Ghost.CY);Gfx.flare({x:p.x,y:1.5,z:p.z},Ghost.CY,1.6,.2)}else{e.cd=e.k===5?1.4:1.8;u.kick=1;spit(p.x,1.6,p.z,e.dmg*.8,dist,e.corr?0xc060ff:0x66ff44)}}
 if(gh&&(fr&3)===0&&rnd()<.5)Fx.burst({x:p.x+(rnd()-.5)*.8,y:p.y+.4+rnd()*1.4,z:p.z+(rnd()-.5)*.8},Ghost.CY,1,.6,.05,.4,6);
-// gait per type: poseMon leans the fast ones; each footfall of a heavy one nudges your view when it is close
-u.gk=e.k;const ph0=u.ph||0;poseMon(g,dt);if((e.k===2||e.k===4)&&dist<10&&Math.floor((u.ph||0)/Math.PI)!==Math.floor(ph0/Math.PI)){if(!S.comfort)P.landDip+=Tune.n("mon.stompK",.03,0,.1)*(1-dist/10)*(e.k===4?1.4:1);snd("step",.45*(1-dist/10),.5)}}
+// gait per type: poseMon leans the fast ones; a heavy one close by stomps
+u.gk=e.k;const ph0=u.ph||0;poseMon(g,dt);stomp(e,dist,ph0)}
 function lungeStep(e,dt,ex,ez){const g=e.g,p=g.position,u=g.userData,l=e.lg,sc=g.scale.y||1;l.t+=dt;
 if(l.t<l.tell){g.rotation.y=turnTo(g.rotation.y,Math.atan2(ex,ez),dt*10);poseMon(g,dt);const k=l.t/l.tell;u.torso.rotation.x+=.55*Math.sin(Math.min(1,k*1.4)*Math.PI*.5);p.y=floorAt(p.x,p.z,p.y+1.2)-.14*k*sc;u.kick=Math.max(u.kick,.5);if(l.t<l.tell-.15){l.tx=P.x;l.tz=P.z}return}
 if(!l.go){l.go=1;l.sx=p.x;l.sz=p.z;l.t0=l.t;const dx=l.tx-p.x,dz=l.tz-p.z,d=Math.hypot(dx,dz)||1,r=Math.min(d+.8,8.5);l.ex=p.x+dx/d*r;l.ez=p.z+dz/d*r;l.dur=r/Tune.n("mon.lungeSpd",13,6,24);snd("claw",.6,1.2);u.kick=1}
@@ -549,7 +567,7 @@ const rings=e.corr?3:2;
 for(let r=0;r<rings;r++)setTimeout(()=>{if(!E.includes(e)||state!=="play")return;
 const p=e.g.position,n=e.corr?24:16,off=r*Math.PI/n+rnd()*.12;if(!SPG){SPG=new T.SphereGeometry(.16,8,6);SPM=new T.MeshBasicMaterial({color:0x66ff44})}
 for(let i=0;i<n;i++){const a=i/n*6.283+off,m=new T.Mesh(SPG,SPM);m.position.set(p.x,1.3,p.z);sc.add(m);const sp=10+r*1.6;projs.push({m,vx:Math.cos(a)*sp,vy:0,vz:Math.sin(a)*sp,dmg:e.dmg*.4,life:3.2})}
-ringFx(p.x,p.z,5+r*1.5,e.corr?0xb050ff:0x66ff44,.5);snd("sh",.5,.4)},r*380);
+ringFx(p.x,p.z,5+r*1.5,e.corr?0xb050ff:0x66ff44,.5);snd("bspit",.7,1+r*.06)},r*380);
 document.body.classList.add("shk");setTimeout(()=>document.body.classList.remove("shk"),200)}
 // a ground slam: red telegraph first, then a shockwave; later stages follow it with a second ring that catches anyone who just stood at the edge
 const LEAP_MAX=13; // longest boss jump in world units; the arena is 80 across
@@ -602,7 +620,7 @@ e.phCD=(e.phCD||0)-dt;e.blCD=(e.blCD||0)-dt;
 e.hb-=dt;if(e.hb<=0){e.hb=e.hp<e.hpMax*.3?.55:1.1;try{tone(54,.24,"sine",.2,36)}catch(x){}}
 if(e.corr&&e.stun<=0&&!E.some(x=>x.minion&&x.hp>0)){e.addT-=dt;if(e.addT<=0&&E.length<11){e.addT=8;spawnMon();spawnMon()}}
 // quarter-health thresholds summon minions and fully stun the boss (no attack)
-if(e.stage<3&&e.hp>0&&e.hp<=e.hpMax*(1-.25*(e.stage+1))){e.stage++;e.stun=4.2;e.wind=0;e.atkT=2;u.kick=1;snd("kill",.9);flash(e.name+" is stunned. Horde incoming!",2000);ringFx(p.x,p.z,9,0xaefcff,2.5);Fx.burst({x:p.x,y:2.4,z:p.z},0xaefcff,24,6,.1,3,22);const mn_=Math.max(2,Math.round((e.lvDef&&e.lvDef.minions||5)*e.stage*mdf().mn));spawnMinions(p.x,p.z,mn_,6,2.2/mn_,e.lvDef?e.lvDef.minionK:0)}
+if(e.stage<3&&e.hp>0&&e.hp<=e.hpMax*(1-.25*(e.stage+1))){e.stage++;Mus.phase();e.stun=4.2;e.wind=0;e.atkT=2;u.kick=1;snd("bstun",.9);flash(e.name+" is stunned. Horde incoming!",2000);ringFx(p.x,p.z,9,0xaefcff,2.5);Fx.burst({x:p.x,y:2.4,z:p.z},0xaefcff,24,6,.1,3,22);const mn_=Math.max(2,Math.round((e.lvDef&&e.lvDef.minions||5)*e.stage*mdf().mn));spawnMinions(p.x,p.z,mn_,6,2.2/mn_,e.lvDef?e.lvDef.minionK:0)}
 if(P.fz>0||rL>0||menuOpen){poseMon(g,dt);return}
 if(P.dead>0){poseMon(g,dt);return}
 const minionsLeft=E.filter(x=>x!==e&&x.t==="mon"&&x.minion&&x.hp>0).length;
@@ -636,7 +654,7 @@ let sp=0;
 if(e.wind>0){e.wind-=dt;if(e.wind<=0){
 if(e.at==="slam")bossSlam(e,8.2,1.3);
 else if(e.at==="meteor")bossMeteors(e);
-else if(e.at==="nova"){bossNova(e)}else if(e.at==="special"){LV.bossSpecial(e)}else if(e.at==="phase"){Ghost.phaseStart(e);return}else if(e.at==="blink"){Ghost.blink(e)}else if(e.at==="dash"){e.dash=1.1;e.dx=ex/dist;e.dz=ez/dist;snd("kill",.8)}else{for(let j=0;j<(3+e.stage)*(e.corr?2:1);j++)setTimeout(()=>{if(E.includes(e)&&state==="play"&&!menuOpen&&P.fz<=0)spit(p.x,3.2,p.z,e.dmg*.45,Math.hypot(P.x-p.x,P.z-p.z))},j*230)}
+else if(e.at==="nova"){bossNova(e)}else if(e.at==="special"){LV.bossSpecial(e)}else if(e.at==="phase"){Ghost.phaseStart(e);return}else if(e.at==="blink"){Ghost.blink(e)}else if(e.at==="dash"){e.dash=1.1;e.dx=ex/dist;e.dz=ez/dist;snd("bdash",.85)}else{for(let j=0;j<(3+e.stage)*(e.corr?2:1);j++)setTimeout(()=>{if(E.includes(e)&&state==="play"&&!menuOpen&&P.fz<=0)spit(p.x,3.2,p.z,e.dmg*.45,Math.hypot(P.x-p.x,P.z-p.z))},j*230)}
 e.atkT=Math.max(.9,2.1-e.stage*.22-(e.hp<e.hpMax*.3?.5:0))*(e.corr?.7:1)*bdf().tm}}
 else{
 // it circles the player at a distance instead of walking straight in, and now and then leaps across the arena
@@ -650,7 +668,7 @@ if(los(p.x,1.2,p.z,lx,1.2,lz)){e.lp={t:0,pre:.3,dur:clamp(Math.hypot(lx-p.x,lz-p
 if(e.atkT<=0){const r_=rnd(),adv=e.corr||e.stage>=1||wave>=10;e.at=(e.lvDef&&LV.bossPick(e,dist))||(dist<9&&r_<.55?"slam":r_<.22?"dash":r_<.42?"nova":(r_<.64&&adv)?"meteor":"volley");e.wind=LV.WIND[e.at]||.55;if(e.at==="slam")ringFx(p.x,p.z,8.2,0xff2200,.8);u.kick=1;
 if(e.ghostB&&e.phCD<=0&&(rnd()<.3||!los(p.x,1.2,p.z,P.x,P.y+1.2,P.z))){e.at="phase";e.wind=.9;Ghost.fade(g,.35);ringFx(p.x,p.z,5,0x6ff3ff,.9);snd("phase",.8)}
 else if(e.corr&&e.blCD<=0&&rnd()<.3){e.at="blink";e.wind=.7;ringFx(p.x,p.z,4,0xd070ff,.7);snd("lose",.5)}}}
-p.y=Math.abs(Math.sin(t*5))*.12*sp;poseMon(g,dt);if(e.wind>0)u.arms[0].rotation.x=u.arms[1].rotation.x=-2.6}
+p.y=Math.abs(Math.sin(t*5))*.12*sp;const ph0=u.ph||0;poseMon(g,dt);stomp(e,dist,ph0);if(e.wind>0)u.arms[0].rotation.x=u.arms[1].rotation.x=-2.6}
 function bossDeath(e){
 const p=e.g.position.clone(),gx=e.g;
 flash(e.name+" defeated",2800);snd("boom",.9);setTimeout(()=>snd("win"),500);

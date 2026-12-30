@@ -434,7 +434,7 @@ rd.domElement.addEventListener("pointerleave",()=>{pointer.seen=false;if(marker)
 rd.domElement.addEventListener("wheel",e=>{if(!active||joined||state!=="play")return;e.preventDefault();e.stopImmediatePropagation();P.y=clamp(P.y+Math.sign(e.deltaY)*2,3,freePlacement()?200:100)},{capture:true,passive:false});
 function touchLook(dx,dy){if(!active||joined||state!=="play")return;P.yaw-=dx*.004;P.pitch=clamp(P.pitch-dy*.004,-1.5,1.3)}
 function touchPlace(x,y){if(!active||joined||state!=="play")return;const r=rd.domElement.getBoundingClientRect();pointer={x:(x-r.left)/r.width*2-1,y:1-(y-r.top)/r.height*2,seen:true};updateMarker();if(hover)add(hover.x,hover.z)}
-return{start,stop,update,touchLook,touchPlace,playerDamage,playerHurt,groundHeight,rayGround:(...args)=>scenery?scenery.rayDistance(...args):args[6],resume:resumeCustom,isMode:BattleRules.isMode,get active(){return active},get joined(){return joined},get canShoot(){return joined&&running},get playerTeam(){return playerTeam}};
+return{start,stop,update,touchLook,touchPlace,playerDamage,playerHurt,groundHeight,rayGround:(...args)=>scenery?scenery.rayDistance(...args):args[6],resume:resumeCustom,isMode:BattleRules.isMode,get active(){return active},get joined(){return joined},get fighting(){return running&&!finished},get canShoot(){return joined&&running},get playerTeam(){return playerTeam}};
 })();
 
 

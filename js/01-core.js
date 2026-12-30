@@ -512,7 +512,7 @@ return o})();
 // ---------- save ----------
 const DEF=()=>({g:"g0",k:"n0",s:"s0",p:"p0",e:["m0","","","",""]});
 const START_OWN=()=>({f0:1,g0:1,n0:1,s0:1,m0:1,p0:1,b0:1,a0:1,u0:1});
-let S={coins:200,own:START_OWN(),ld:[DEF(),DEF(),DEF(),DEF(),DEF()],cur:0,name:"Player",board:{},q:{},tut:0,streak:0,sens:1,ssens:1,vol:.7,mvol:.35,bg:"b0",av:"a0",mh:"u0",mm:"u0",mp:{mode:"ffa",bots:5,diff:"medium"}};
+let S={coins:200,own:START_OWN(),ld:[DEF(),DEF(),DEF(),DEF(),DEF()],cur:0,name:"Player",board:{},q:{},tut:0,streak:0,sens:1,ssens:1,vol:.7,mvol:.35,evol:1,bg:"b0",av:"a0",mh:"u0",mm:"u0",mp:{mode:"ffa",bots:5,diff:"medium"}};
 try{const d=JSON.parse(JSON.stringify(window.ArenaStorage?.load())||"{}");if(d&&typeof d==="object"&&!Array.isArray(d))Object.assign(S,d)}catch(e){}
 function migrate(){
 S.redeemed=Array.isArray(S.redeemed)?[...new Set(S.redeemed.filter(c=>typeof c==="string"))]:[];
@@ -528,7 +528,7 @@ l.e=l.e.map(x=>typeof x==="string"&&/^m\d+$/.test(x)&&own[x]&&IDM[x]?x:"");
 S.ld[i]=l}
 S.ld.length=5;
 S.cur=clamp(S.cur|0,0,4);S.name=cleanName(S.name)||"Player";
-S.coins=Math.max(0,+S.coins||0);S.sens=clamp(+S.sens||1,.3,2.5);S.ssens=clamp(+S.ssens||1,.4,1.6);S.vol=clamp(S.vol==null?.7:+S.vol,0,1);S.mvol=clamp(S.mvol==null?.35:+S.mvol,0,1);
+S.coins=Math.max(0,+S.coins||0);S.sens=clamp(+S.sens||1,.3,2.5);S.ssens=clamp(+S.ssens||1,.4,1.6);S.vol=clamp(S.vol==null?.7:+S.vol,0,1);S.mvol=clamp(S.mvol==null?.35:+S.mvol,0,1);S.evol=clamp(S.evol==null?1:+S.evol,0,1);
 if(!S.bg||!IDM[S.bg]||!own[S.bg])S.bg="b0";if(!S.av||!IDM[S.av]||!own[S.av])S.av="a0";for(const k of["mh","mm"])if(!S[k]||!IDM[S[k]]||PRE(S[k])!=="u"||!own[S[k]])S[k]="u0";
 if(!S.board||typeof S.board!=="object")S.board={};if(!S.q||typeof S.q!=="object")S.q={};try{questFill()}catch(e){}
 // saves from before Ultra High numbered High as 0; shift them up one so every old choice keeps its name
@@ -545,7 +545,7 @@ if(!S.cs||typeof S.cs!=="object")S.cs={};for(const k of["spent","opened","dups",
 const SAVE_KEY="arena3dv2_device";
 const Cloud={claim:async()=>"none",load:async()=>null,sched(){},flush(){},get key(){return null}};
 const sv=()=>{try{S.coins=Math.max(0,Math.round(+S.coins||0));S.name=cleanName(S.name)||"Player";if(window.ArenaStorage)ArenaStorage.save(S);else localStorage.setItem(SAVE_KEY,JSON.stringify(S));window.ArenaAccount?.schedule()}catch(e){}try{paintCoins()}catch(e){}},eq=()=>S.ld[S.cur];
-const freshS=()=>({coins:100,own:START_OWN(),ld:[DEF(),DEF(),DEF(),DEF(),DEF()],cur:0,name:"Player",board:{},q:{},tut:0,streak:0,sens:1,ssens:1,vol:.7,mvol:.35,bg:"b0",av:"a0",mh:"u0",mm:"u0",mp:{mode:"ffa",bots:5,diff:"medium"},bpXP:0,bpClaim:{},aq:null,qb:[],qseen:0,pkt:{},pkg:{},pks:{}});
+const freshS=()=>({coins:100,own:START_OWN(),ld:[DEF(),DEF(),DEF(),DEF(),DEF()],cur:0,name:"Player",board:{},q:{},tut:0,streak:0,sens:1,ssens:1,vol:.7,mvol:.35,evol:1,bg:"b0",av:"a0",mh:"u0",mm:"u0",mp:{mode:"ffa",bots:5,diff:"medium"},bpXP:0,bpClaim:{},aq:null,qb:[],qseen:0,pkt:{},pkg:{},pks:{}});
 async function switchProfile(raw){
 const nm=cleanName(raw)||"Player";S.name=nm;try{migrate()}catch(e){}try{sv()}catch(e){}return true}
 // load this device's save once
